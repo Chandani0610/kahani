@@ -1,0 +1,27 @@
+# React Native / Node dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Android build outputs & caches
+android/.gradle/
+android/build/
+android/app/build/
+android/.cxx/
+android/app/.cxx/
+android/.kotlin/
+android/*.keystore
+android/*.jks
+*.apk
+*.aab
+
+# Metro & Bundles
+.metro-health-check*
+*.jsbundle
+
+# Editor & OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,32 @@
+diff --git a/node_modules/react-native-gesture-handler/android/CMakeLists.txt b/node_modules/react-native-gesture-handler/android/CMakeLists.txt
+index ae44354..627bf72 100644
+--- a/node_modules/react-native-gesture-handler/android/CMakeLists.txt
++++ b/node_modules/react-native-gesture-handler/android/CMakeLists.txt
+@@ -4,7 +4,15 @@ project(GestureHandlerCodegen)
+ set(CMAKE_VERBOSE_MAKEFILE on)
+ set(CMAKE_CXX_STANDARD 20)
+ 
+-file(GLOB_RECURSE rn_gesture_handler_SRCS CONFIGURE_DEPENDS ../shared/shadowNodes/*.cpp)
++# Copy the out-of-tree source into CMake's short binary directory. On Windows,
++# compiling it from ../shared makes Ninja encode the complete absolute path in
++# the object filename, which can exceed MAX_PATH.
++configure_file(
++  ../shared/shadowNodes/react/renderer/components/rngesturehandler_codegen/RNGestureHandlerDetectorShadowNode.cpp
++  ${CMAKE_CURRENT_BINARY_DIR}/RNGestureHandlerDetectorShadowNode.cpp
++  COPYONLY
++)
++set(rn_gesture_handler_SRCS ${CMAKE_CURRENT_BINARY_DIR}/RNGestureHandlerDetectorShadowNode.cpp)
+ file(GLOB_RECURSE rn_gesture_handler_codegen_SRCS CONFIGURE_DEPENDS ./build/generated/source/codegen/jni/*.cpp)
+ 
+ add_library(
+@@ -19,6 +27,10 @@ if(ReactAndroid_VERSION_MINOR GREATER_EQUAL 80)
+ endif()
+ 
+ target_include_directories(react_codegen_rngesturehandler_codegen PUBLIC ../shared/shadowNodes)
++target_include_directories(
++  react_codegen_rngesturehandler_codegen
++  PUBLIC ../shared/shadowNodes/react/renderer/components/rngesturehandler_codegen
++)
+ target_include_directories(react_codegen_rngesturehandler_codegen PUBLIC ./build/generated/source/codegen/jni)
+ 
+ target_link_libraries(
