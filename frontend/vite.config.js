@@ -11,32 +11,6 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     build: {
       chunkSizeWarningLimit: 600,
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (id.includes('node_modules')) {
-              if (id.includes('react/') || id.includes('react-dom/') || id.includes('react-router-dom/')) {
-                return 'vendor-react'
-              }
-              if (id.includes('react-icons/')) {
-                return 'vendor-icons'
-              }
-              if (id.includes('framer-motion/')) {
-                return 'vendor-motion'
-              }
-              if (id.includes('@heroicons/react/')) {
-                return 'vendor-heroicons'
-              }
-              if (id.includes('@material-tailwind/')) {
-                return 'vendor-tailwind'
-              }
-              if (id.includes('axios/')) {
-                return 'vendor-axios'
-              }
-            }
-          },
-        },
-      },
     },
     server: {
       port: Number.parseInt(env.VITE_DEV_PORT || '3000', 10),
