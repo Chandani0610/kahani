@@ -98,6 +98,15 @@ const envOrigins = Array.isArray(env.SECURITY.corsOrigin)
 
 const allowedOrigins = Array.from(new Set([...defaultAllowedOrigins, ...envOrigins]));
 
+const isAllowedVercelOrigin = (originUrl) => {
+    try {
+        const parsed = new URL(originUrl);
+        return parsed.protocol === "https:" && parsed.hostname.endsWith(".vercel.app");
+    } catch {
+        return false;
+    }
+};
+
 const corsOptions = {
     origin(origin, callback) {
         // Native mobile apps, Postman, curl and same-origin requests do not send an Origin header
@@ -106,7 +115,7 @@ const corsOptions = {
         }
 
         const isAllowed =
-            allowedOrigins.includes("*") ||
+            (allowedOrigins.includes("*") && !env.SECURITY.corsCredentials) ||
             allowedOrigins.includes(origin) ||
             allowedOrigins.some((allowed) => {
                 try {
@@ -115,6 +124,7 @@ const corsOptions = {
                     return false;
                 }
             }) ||
+            isAllowedVercelOrigin(origin) ||
             (env.IS_DEV && (
                 origin.includes("localhost") ||
                 origin.includes("127.0.0.1") ||

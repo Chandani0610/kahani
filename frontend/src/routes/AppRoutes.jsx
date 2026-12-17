@@ -83,9 +83,8 @@ const AppRoutes = () => {
         {/* Admin Authentication Routes (Redirected to Universal Login) */}
         <Route path="/Admin-login" element={<Navigate to="/login" replace />} />
         <Route path="/admin-login" element={<Navigate to="/login" replace />} />
-        <Route path="/admin" element={<Navigate to="/Admin" replace />} />
 
-        {/* Protected Admin Routes */}
+        {/* Protected Admin Routes (support both /Admin and /admin cleanly) */}
         <Route
           element={
             <ProtectedRoute 
@@ -96,37 +95,39 @@ const AppRoutes = () => {
             />
           }
         >
-          <Route path="/Admin" element={<AdminLayout />}>
-            <Route index element={<AdminDashboard />} />
-            <Route path="subscription-users" element={<AdminSubscriptionUsers />} />
-            <Route path="subscriptions" element={<AdminSubscriptionUsers />} />
-            <Route path="lesson-progress" element={<AdminLessonProgress />} />
-            <Route path="progress" element={<AdminLessonProgress />} />
-            <Route path="app-users" element={<AdminAppUsers />} />
-            <Route path="quizzes" element={<AdminQuizzes />} />
-            <Route path="quiz" element={<Navigate to="/admin/quizzes" replace />} />
+          {["/Admin", "/admin"].map((adminBasePath) => (
+            <Route key={adminBasePath} path={adminBasePath} element={<AdminLayout />}>
+              <Route index element={<AdminDashboard />} />
+              <Route path="subscription-users" element={<AdminSubscriptionUsers />} />
+              <Route path="subscriptions" element={<AdminSubscriptionUsers />} />
+              <Route path="lesson-progress" element={<AdminLessonProgress />} />
+              <Route path="progress" element={<AdminLessonProgress />} />
+              <Route path="app-users" element={<AdminAppUsers />} />
+              <Route path="quizzes" element={<AdminQuizzes />} />
+              <Route path="quiz" element={<Navigate to={`${adminBasePath}/quizzes`} replace />} />
 
-            {/* Redirect deleted mobile module URLs to unified Lesson Progress */}
-            <Route path="nursery" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="shapes" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="rhymes" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="classes" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="subjects" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="alphabet" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="animals" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="birds" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="coloring" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="drawing" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="vegetables" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="chapters" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="lessons" element={<Navigate to="/admin/lesson-progress" replace />} />
-            <Route path="stories" element={<AdminStories />} />
-            <Route path="videos" element={<AdminVideos />} />
-            <Route path="contacts" element={<AdminContacts />} />
-            <Route path="newsletters" element={<AdminNewsletters />} />
-            <Route path="users" element={<AdminUsers />} /> 
-            <Route path="settings" element={<AdminSettings />} />
-          </Route>
+              {/* Redirect deleted mobile module URLs to unified Lesson Progress */}
+              <Route path="nursery" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="shapes" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="rhymes" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="classes" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="subjects" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="alphabet" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="animals" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="birds" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="coloring" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="drawing" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="vegetables" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="chapters" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="lessons" element={<Navigate to={`${adminBasePath}/lesson-progress`} replace />} />
+              <Route path="stories" element={<AdminStories />} />
+              <Route path="videos" element={<AdminVideos />} />
+              <Route path="contacts" element={<AdminContacts />} />
+              <Route path="newsletters" element={<AdminNewsletters />} />
+              <Route path="users" element={<AdminUsers />} /> 
+              <Route path="settings" element={<AdminSettings />} />
+            </Route>
+          ))}
         </Route>
 
         {/* 404 Catch-All Route */}

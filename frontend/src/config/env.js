@@ -4,11 +4,17 @@
  * All API and Web base URLs are derived from environment variables.
  */
 
-// 1. Base API URL (e.g. 'http://localhost:5000/api' or 'https://www.kahani.sanatanagri.com/api')
+const isProdBuild =
+  (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD) ||
+  false;
+
+const PROD_API_URL = 'https://kahaniland-1.onrender.com/api';
+
+// 1. Base API URL (e.g. 'https://kahaniland-1.onrender.com/api' in prod, '/api' via Vite proxy in dev)
 const rawApiUrl =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
   (typeof window !== 'undefined' && window.__ENV__ && window.__ENV__.VITE_API_URL) ||
-  '/api';
+  (isProdBuild ? PROD_API_URL : '/api');
 
 export const API_BASE_URL = rawApiUrl.replace(/\/+$/, '');
 
