@@ -8,9 +8,9 @@ const isProdBuild =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PROD) ||
   false;
 
-const PROD_API_URL = 'https://kahaniland-1.onrender.com/api';
+const PROD_API_URL = 'https://kahani-dwxa.onrender.com/api';
 
-// 1. Base API URL (e.g. 'https://kahaniland-1.onrender.com/api' in prod, '/api' via Vite proxy in dev)
+// 1. Base API URL (e.g. 'https://kahani-dwxa.onrender.com/api' in prod, '/api' via Vite proxy in dev)
 const rawApiUrl =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) ||
   (typeof window !== 'undefined' && window.__ENV__ && window.__ENV__.VITE_API_URL) ||
