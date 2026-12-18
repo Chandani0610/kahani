@@ -84,6 +84,8 @@ const defaultAllowedOrigins = [
     "http://127.0.0.1:5000",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "https://kahani-delta.vercel.app",
+    "https://kahani-dwxa.onrender.com",
     "https://kahani.sanatanagri.com",
     "https://www.kahani.sanatanagri.com",
     "https://kahaniland-1.onrender.com",

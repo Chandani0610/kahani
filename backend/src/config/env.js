@@ -113,6 +113,8 @@ const defaultCorsOrigins = [
   'http://127.0.0.1:3000',
   'http://localhost:5000',
   'http://127.0.0.1:5000',
+  'https://kahani-delta.vercel.app',
+  'https://kahani-dwxa.onrender.com',
   'https://kahani.sanatanagri.com',
   'https://www.kahani.sanatanagri.com',
   'https://kahaniland-1.onrender.com',
@@ -132,8 +134,8 @@ const CORS_ORIGIN = IS_DEV
   : parsedCors;
 
 const CORS_CREDENTIALS = process.env.CORS_CREDENTIALS !== 'false';
-const FRONTEND_URL = (process.env.FRONTEND_URL || (IS_PROD ? 'https://www.kahani.sanatanagri.com' : 'http://localhost:5173')).replace(/\/+$/, '');
-const APP_URL = (process.env.APP_URL || (IS_PROD ? 'https://kahaniland-1.onrender.com' : `http://localhost:${PORT}`)).replace(/\/+$/, '');
+const FRONTEND_URL = (process.env.FRONTEND_URL || (IS_PROD ? 'https://kahani-delta.vercel.app' : 'http://localhost:5173')).replace(/\/+$/, '');
+const APP_URL = (process.env.APP_URL || (IS_PROD ? 'https://kahani-dwxa.onrender.com' : `http://localhost:${PORT}`)).replace(/\/+$/, '');
 
 // API & Asset URLs
 const API_BASE_URL = (process.env.API_BASE_URL || `${APP_URL}/api`).replace(/\/+$/, '');
