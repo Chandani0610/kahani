@@ -17,8 +17,8 @@ const LEGACY_STORAGE_KEYS = [
   '@kahaniland_cached_stories_v3',
 ];
 
-export const CANONICAL_BACKEND_BASE = 'https://kahaniland-1.onrender.com';
-export const CANONICAL_FRONTEND_BASE = 'https://www.kahani.sanatanagri.com';
+export const CANONICAL_BACKEND_BASE = 'https://kahani-dwxa.onrender.com';
+export const CANONICAL_FRONTEND_BASE = 'https://kahani-delta.vercel.app';
 
 // Pure dynamic constants - NO dummy or mock data
 export const DEFAULT_STORIES = [];

@@ -26,7 +26,7 @@ import env, {
 import { ENDPOINTS } from './apiEndpoints';
 
 export const DEV_API_BASE_URL = 'http://localhost:5000/api';
-export const PROD_API_BASE_URL = DEFAULT_API_BASE_URL || 'https://kahaniland-1.onrender.com/api';
+export const PROD_API_BASE_URL = DEFAULT_API_BASE_URL || 'https://kahani-dwxa.onrender.com/api';
 
 export {
   APP_ENV,

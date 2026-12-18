@@ -15,10 +15,10 @@ try {
 }
 
 // Central Live Render Defaults
-export const DEFAULT_API_BASE_URL = 'https://kahaniland-1.onrender.com/api';
-export const DEFAULT_IMAGE_BASE_URL = 'https://kahaniland-1.onrender.com';
-export const DEFAULT_UPLOAD_BASE_URL = 'https://kahaniland-1.onrender.com/uploads';
-export const DEFAULT_FRONTEND_URL = 'https://www.kahani.sanatanagri.com';
+export const DEFAULT_API_BASE_URL = 'https://kahani-dwxa.onrender.com/api';
+export const DEFAULT_IMAGE_BASE_URL = 'https://kahani-dwxa.onrender.com';
+export const DEFAULT_UPLOAD_BASE_URL = 'https://kahani-dwxa.onrender.com/uploads';
+export const DEFAULT_FRONTEND_URL = 'https://kahani-delta.vercel.app';
 const DEFAULT_TIMEOUT_MS = 15000;
 
 /**

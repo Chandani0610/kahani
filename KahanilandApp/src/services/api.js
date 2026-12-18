@@ -24,7 +24,7 @@ const isProduction =
   normalizeBooleanFlag(IS_PROD) ||
   (typeof API_BASE_URL === 'string' && isProductionUrl(API_BASE_URL));
 
-const DEFAULT_BASE_URL = DEFAULT_API_BASE_URL || 'https://kahaniland-1.onrender.com/api';
+const DEFAULT_BASE_URL = DEFAULT_API_BASE_URL || 'https://kahani-dwxa.onrender.com/api';
 
 const normalizeBaseUrl = url => {
   if (typeof url !== 'string') return DEFAULT_BASE_URL;
@@ -48,7 +48,7 @@ const normalizeCandidateUrls = urls => {
 // Candidate endpoints derived from environment configuration with multi-target failover
 export const CANDIDATE_URLS = normalizeCandidateUrls(
   isProduction
-    ? [API_BASE_URL, DEFAULT_BASE_URL, 'https://kahaniland-1.onrender.com/api']
+    ? [API_BASE_URL, DEFAULT_BASE_URL, 'https://kahani-dwxa.onrender.com/api']
     : [
         API_BASE_URL,
         'http://192.168.1.18:5000/api',
