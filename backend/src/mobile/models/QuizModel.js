@@ -337,7 +337,7 @@ class QuizModel {
     const sql = `
       SELECT * FROM quiz_progress
       WHERE app_user_id = ?
-      ORDER BY completed_at DESC
+      ORDER BY id DESC
     `;
     return await query(sql, [appUserId]);
   }

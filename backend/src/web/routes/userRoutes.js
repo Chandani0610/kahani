@@ -86,6 +86,14 @@ router.get(
     getAllAdmins
 );
 
+// Admin & Super Admin
+router.get(
+    "/users-only",
+    isAuthenticated,
+    isAdmin,
+    getUsersOnly
+);
+
 router.post(
     "/admin",
     isAuthenticated,
@@ -113,14 +121,6 @@ router.delete(
     isAuthenticated,
     isAdmin,
     deleteUser
-);
-
-// Admin & Super Admin
-router.get(
-    "/users-only",
-    isAuthenticated,
-    isAdmin,
-    getUsersOnly
 );
 
 module.exports = router;

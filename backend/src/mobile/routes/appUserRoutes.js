@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const AppUserController = require('../controllers/appUserController');
-const { authMiddleware } = require('../../middleware/authMiddleware');
+const { authMiddleware, isAdmin } = require('../../middleware/authMiddleware');
 const avatarUpload = require('../../middleware/avatarUpload');
 
 // ==========================================
@@ -29,21 +29,21 @@ router.post('/avatar', authMiddleware, avatarUpload.single('avatar'), AppUserCon
 // Admin App User Management
 // ==========================================
 // Get all mobile app users
-router.get('/', AppUserController.getAppUsers);
+router.get('/', authMiddleware, isAdmin, AppUserController.getAppUsers);
 
 // Admin: Create new mobile app user (student)
-router.post('/', AppUserController.createAppUser);
+router.post('/', authMiddleware, isAdmin, AppUserController.createAppUser);
 
 // Get single mobile app user details
-router.get('/:id', AppUserController.getAppUserById);
+router.get('/:id', authMiddleware, isAdmin, AppUserController.getAppUserById);
 
 // Update mobile app user (profile, grade, stars)
-router.put('/:id', AppUserController.updateAppUser);
+router.put('/:id', authMiddleware, isAdmin, AppUserController.updateAppUser);
 
 // Toggle user status (active / inactive / banned)
-router.put('/:id/status', AppUserController.toggleStatus);
+router.put('/:id/status', authMiddleware, isAdmin, AppUserController.toggleStatus);
 
 // Delete mobile app user
-router.delete('/:id', AppUserController.deleteAppUser);
+router.delete('/:id', authMiddleware, isAdmin, AppUserController.deleteAppUser);
 
 module.exports = router;
