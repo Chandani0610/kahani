@@ -68,7 +68,10 @@ export const quizService = {
 
       // Also persist updated stars count to app_users table
       if (studentId) {
-        await api.put(`/app-users/${studentId}`, { total_stars: totalStars }).catch(() => {});
+        await api.put('/app-users/profile', {
+          stars_earned: totalStars,
+          total_stars: totalStars,
+        }).catch(() => {});
       }
 
       return response.data;

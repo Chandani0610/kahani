@@ -152,10 +152,7 @@ export const videoService = {
     if (Array.isArray(inMemoryVideoCache) && inMemoryVideoCache.length > 0) {
       return inMemoryVideoCache;
     }
-    return DEFAULT_VIDEOS.map((v) => ({
-      ...v,
-      thumbnail: `https://img.youtube.com/vi/${v.id}/mqdefault.jpg`,
-    }));
+    return [];
   },
 
   getRandomVideo: (category = 'All') => {
@@ -190,7 +187,7 @@ export const videoService = {
             seenIds.add(v.id);
             return true;
           });
-        const finalVideos = mapped.length > 0 ? mapped : DEFAULT_VIDEOS;
+        const finalVideos = mapped;
         inMemoryVideoCache = finalVideos;
         if (safeStorage && typeof safeStorage.setItem === 'function') {
           safeStorage.setItem(STORAGE_KEY, finalVideos).catch(() => {});
@@ -198,10 +195,10 @@ export const videoService = {
         return finalVideos;
       }
     } catch (err) {
-      console.warn('⚠️ Offline / Backend video fetch failed, using defaults:', err.message);
-      return DEFAULT_VIDEOS;
+      console.warn('⚠️ Offline / Backend video fetch failed:', err.message);
+      return Array.isArray(inMemoryVideoCache) ? inMemoryVideoCache : [];
     }
-    return Array.isArray(inMemoryVideoCache) && inMemoryVideoCache.length > 0 ? inMemoryVideoCache : DEFAULT_VIDEOS;
+    return Array.isArray(inMemoryVideoCache) ? inMemoryVideoCache : [];
   },
 
   clearVideoCache: () => {

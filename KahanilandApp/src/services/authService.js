@@ -71,9 +71,9 @@ export const authService = {
   },
 
   // Get student profile details from backend
-  getUserProfile: async (id) => {
+  getUserProfile: async (_id) => {
     try {
-      const response = await api.get(ENDPOINTS.AUTH.PROFILE(id));
+      const response = await api.get('/app-users/profile');
       const user = response.data?.data || response.data;
       if (user) {
         sessionService.setCurrentUser(user);
@@ -86,9 +86,9 @@ export const authService = {
   },
 
   // Update student profile details in backend
-  updateUserProfile: async (id, data) => {
+  updateUserProfile: async (_id, data) => {
     try {
-      const response = await api.put(ENDPOINTS.AUTH.PROFILE(id), data);
+      const response = await api.put('/app-users/profile', data);
       return response.data;
     } catch (err) {
       const errorObj = err.response?.data || { message: err.message || 'Failed to update profile' };
@@ -101,7 +101,7 @@ export const authService = {
   syncStars: async (id, stars) => {
     try {
       if (id) {
-        await api.put(ENDPOINTS.AUTH.PROFILE(id), {
+        await api.put('/app-users/profile', {
           stars_earned: stars,
           total_stars: stars,
         });
