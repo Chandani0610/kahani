@@ -72,9 +72,12 @@ export const newsletterService = {
         throw new Error('No valid email addresses provided');
       }
 
-      const response = await api.post('/newsletters/subscribers', { 
-        emails: validEmails 
-      });
+      const results = await Promise.all(
+        validEmails.map((email) =>
+          api.post('/newsletters', { email: email.trim().toLowerCase() })
+        )
+      );
+      const response = results[results.length - 1] || { data: { success: true } };
       
       console.log('✅ Subscribers added:', response.data);
       return response.data;
@@ -87,7 +90,7 @@ export const newsletterService = {
   // Get single subscriber by ID
   async getSubscriberById(id) {
     try {
-      const response = await api.get(`/newsletters/subscribers/${id}`);
+      const response = await api.get(`/newsletters/${id}`);
       return response.data;
     } catch (error) {
       console.error(`Error fetching subscriber ${id}:`, error);
@@ -98,7 +101,7 @@ export const newsletterService = {
   // Update subscriber status
   async updateSubscriber(id, data) {
     try {
-      const response = await api.put(`/newsletters/subscribers/${id}`, data);
+      const response = await api.put(`/newsletters/${id}/status`, data);
       return response.data;
     } catch (error) {
       console.error(`Error updating subscriber ${id}:`, error);
@@ -109,7 +112,7 @@ export const newsletterService = {
   // Delete subscriber
   async deleteSubscriber(id) {
     try {
-      const response = await api.delete(`/newsletters/subscribers/${id}`);
+      const response = await api.delete(`/newsletters/${id}`);
       return response.data;
     } catch (error) {
       console.error(`Error deleting subscriber ${id}:`, error);
@@ -214,7 +217,7 @@ export const newsletterService = {
   // Export subscribers
   async exportSubscribers(format = 'csv') {
     try {
-      const response = await api.get(`/newsletters/subscribers/export?format=${format}`, {
+      const response = await api.get('/newsletters/export/csv', {
         responseType: 'blob'
       });
       return response.data;

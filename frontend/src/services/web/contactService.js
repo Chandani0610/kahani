@@ -60,7 +60,7 @@ export const contactService = {
 
   update: async (id, data) => {
     try {
-      const response = await api.put(`/contacts/${id}`, data);
+      const response = await api.put(`/contacts/${id}/status`, data);
       return response.data;
     } catch (error) {
       console.error(`Error updating contact ${id}:`, error);

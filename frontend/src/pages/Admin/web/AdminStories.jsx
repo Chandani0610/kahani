@@ -257,29 +257,7 @@ export default function AdminStories() {
   // ==========================================================
 
   const loadLanguages = async () => {
-    try {
-      const response = await api.get("/languages");
-      const result = response.data;
-
-      let data = [];
-
-      if (Array.isArray(result)) {
-        data = result;
-      } else if (Array.isArray(result?.data)) {
-        data = result.data;
-      } else if (Array.isArray(result?.languages)) {
-        data = result.languages;
-      }
-
-      if (data.length > 0) {
-        setLanguages(data);
-      } else {
-        setLanguages(FALLBACK_LANGUAGES);
-      }
-    } catch (error) {
-      console.error("Failed to load languages:", error);
-      setLanguages(FALLBACK_LANGUAGES);
-    }
+    setLanguages(FALLBACK_LANGUAGES);
   };
 
   // ==========================================================

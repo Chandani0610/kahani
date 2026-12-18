@@ -211,7 +211,7 @@ export const videoService = {
     if (videoData.age_group !== undefined) dataToSend.age_group = videoData.age_group;
     if (videoData.status !== undefined) dataToSend.status = videoData.status;
 
-    const response = await api.patch(`/videos/${id}`, dataToSend);
+    const response = await api.put(`/videos/${id}`, dataToSend);
     clearVideoCache();
     return response.data;
   },
