@@ -102,7 +102,7 @@ const StoryImage = React.memo(({
 // ============================================================
 // STORY CARD COMPONENT (Matching Frontend Cards with Exact Images)
 // ============================================================
-const StoryCard = React.memo(({ story, index, lang, onOpenStory, cardWidth }) => {
+const StoryCard = React.memo(({ story, index, lang, onOpenStory, cardWidth, levelLabel = 'LKG' }) => {
   const reducedMotion = useReducedMotion();
   const [imageError, setImageError] = useState(false);
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -323,7 +323,7 @@ const StoryCard = React.memo(({ story, index, lang, onOpenStory, cardWidth }) =>
             <View style={styles.cardFeaturesRow}>
               <View style={styles.featurePill}>
                 <Text style={styles.featurePillEmoji}>🎈</Text>
-                <Text style={styles.featurePillText}>{story.age_group || 'LKG'}</Text>
+                <Text style={styles.featurePillText}>{story.age_group || levelLabel}</Text>
               </View>
               <View style={styles.featurePill}>
                 <Icon name="time-outline" size={12} color="#BE123C" />
@@ -354,14 +354,17 @@ const StoryCard = React.memo(({ story, index, lang, onOpenStory, cardWidth }) =>
 // ============================================================
 // MAIN LKG STORIES SCREEN
 // ============================================================
-export default function LkgStoriesScreen({ navigation }) {
+export default function LkgStoriesScreen({ navigation, route }) {
   const { width: winWidth, height: winHeight } = useWindowDimensions();
   const { topInset, statusBarHeight, bottomInset, isTablet, headerMinHeight, headerPaddingTop, headerPaddingBottom } = useScreenInsets();
   const contentMaxWidth = Math.min(winWidth, 820);
   const isTwoCol = isTablet || winWidth >= 600;
   const storyCardWidth = isTwoCol ? Math.floor((contentMaxWidth - 32 - 16) / 2) : undefined;
-  // Class-specific initial instantaneous load (LKG stories only)
-  const STORY_CLASS_KEY = 'LKG';
+  // Class-specific initial instantaneous load (defaults to LKG; reusable via route.params)
+  const STORY_CLASS_KEY = route?.params?.classKey || 'LKG';
+  const levelLabel = route?.params?.levelLabel || 'LKG';
+  const headerTitle = route?.params?.headerTitle || '📖 LKG Stories';
+  const progressClassKey = STORY_CLASS_KEY.toLowerCase().replace(/\s+/g, '');
   const initialStories = storyService.getInitialStories(STORY_CLASS_KEY);
   const [stories, setStories] = useState(initialStories);
   const [loading, setLoading] = useState(initialStories.length === 0);
@@ -420,12 +423,12 @@ export default function LkgStoriesScreen({ navigation }) {
     }
   }, []);
 
-  // Listen to background cache updates for LKG only
+  // Listen to background cache updates for this class only
   useEffect(() => {
     const unsub = storyService.subscribeToStories?.((updated, updatedClassKey) => {
       if (
         Array.isArray(updated) &&
-        (!updatedClassKey || updatedClassKey === 'lkg' || updatedClassKey === 'all')
+        (!updatedClassKey || updatedClassKey === progressClassKey || updatedClassKey === 'all')
       ) {
         setStories(updated.filter((s) => !storyService.isDummyWithoutImage(s)));
       }
@@ -433,7 +436,7 @@ export default function LkgStoriesScreen({ navigation }) {
     return () => {
       unsub && unsub();
     };
-  }, []);
+  }, [progressClassKey]);
 
   // Audio Narration Cleanup
   const stopAudio = useCallback(() => {
@@ -494,7 +497,7 @@ export default function LkgStoriesScreen({ navigation }) {
       const storyTopicId = story?.id || story?._id || story?.title;
       if (storyTopicId) {
         classProgressService
-          .completeTopic('lkg', 'stories', String(storyTopicId))
+          .completeTopic(progressClassKey, 'stories', String(storyTopicId))
           .catch(() => {});
       }
 
@@ -504,7 +507,7 @@ export default function LkgStoriesScreen({ navigation }) {
         SoundHelper.speak(intro);
       }, 120);
     },
-    [lang, stopAudio]
+    [lang, stopAudio, progressClassKey]
   );
 
   const handleCloseModal = useCallback(() => {
@@ -678,13 +681,13 @@ export default function LkgStoriesScreen({ navigation }) {
       <View style={styles.ambientCloudTopLeft} pointerEvents="none" />
 
       <ModernNurseryHeader
-        title="📖 LKG Stories"
+        title={headerTitle}
         subtitle={
           lang === 'en'
             ? 'Explore Magical Moral Stories & Audio Tales!'
             : 'जादुई नैतिक कहानियाँ और ऑडियो कथाएँ पढ़ें!'
         }
-        levelLabel="LKG"
+        levelLabel={levelLabel}
         onBack={() => {
           stopAudio();
           navigation.goBack();
@@ -843,6 +846,7 @@ export default function LkgStoriesScreen({ navigation }) {
                 lang={lang}
                 onOpenStory={handleOpenStory}
                 cardWidth={storyCardWidth}
+                levelLabel={levelLabel}
               />
             ))}
           </View>
@@ -976,7 +980,7 @@ export default function LkgStoriesScreen({ navigation }) {
                     <View style={[styles.metaChip, { backgroundColor: '#FCE7F3', borderColor: '#FBCFE8' }]}>
                       <Icon name="people-outline" size={13} color="#DB2777" />
                       <Text style={[styles.metaChipText, { color: '#BE185D' }]}>
-                        {activeStory.age_group || 'LKG'}
+                        {activeStory.age_group || levelLabel}
                       </Text>
                     </View>
                   </View>

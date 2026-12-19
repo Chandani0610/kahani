@@ -664,6 +664,16 @@ export default function AppNavigator() {
         component={Class1QuizScreen}
       />
 
+      <Stack.Screen
+        name="Class1Stories"
+        component={LkgStoriesScreen}
+        initialParams={{
+          classKey: 'class1',
+          levelLabel: 'Class 1',
+          headerTitle: '📖 Class 1 Stories',
+        }}
+      />
+
       {/* ======================================================== */}
       {/* CLASS 2 */}
       {/* ======================================================== */}

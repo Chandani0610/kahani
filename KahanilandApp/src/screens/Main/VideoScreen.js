@@ -1049,12 +1049,16 @@ export default function VideoScreen({ navigation, route }) {
     (containerWidth - HORIZONTAL_PADDING * 2 - totalGap) / columns
   );
 
+  const classId = route?.params?.classId ?? null;
+  const classKey = route?.params?.classKey ?? null;
+  const className = route?.params?.className ?? null;
+
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedVideoType, setSelectedVideoType] = useState('ALL'); // 'ALL' | 'SHORT' | 'LONG'
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [fullscreenVideo, setFullscreenVideo] = useState(null);
-  const [videoList, setVideoList] = useState(() => videoService.getInitialVideos() || []);
+  const [videoList, setVideoList] = useState(() => videoService.getInitialVideos(classId) || []);
   const [isLoading, setIsLoading] = useState(() => !videoList || videoList.length === 0);
   const [refreshing, setRefreshing] = useState(false);
   const flatListRef = useRef(null);
@@ -1096,7 +1100,7 @@ export default function VideoScreen({ navigation, route }) {
         return;
       }
 
-      const data = await videoService.fetchVideos({ forceRefresh });
+      const data = await videoService.fetchVideos({ forceRefresh, classId, classKey });
       if (isMountedRef.current && Array.isArray(data)) {
         setVideoList(data);
         lastFetchRef.current = Date.now();
@@ -1107,7 +1111,7 @@ export default function VideoScreen({ navigation, route }) {
     } finally {
       if (isMountedRef.current) setIsLoading(false);
     }
-  }, []);
+  }, [classId, classKey]);
 
   useEffect(() => {
     if (!hasLoadedRef.current) {
@@ -1231,6 +1235,9 @@ export default function VideoScreen({ navigation, route }) {
   const filteredVideos = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return videoList.filter((item) => {
+      if (classId !== null && classId !== undefined && classId !== '') {
+        if (Number(item?.class_id) !== Number(classId)) return false;
+      }
       const shortItem = isShortVideo(item);
       const matchesType =
         selectedVideoType === 'ALL' ||
@@ -1249,7 +1256,7 @@ export default function VideoScreen({ navigation, route }) {
         (item?.category || '').toLowerCase().includes(q)
       );
     });
-  }, [searchQuery, selectedCategory, selectedVideoType, videoList, isShortVideo]);
+  }, [searchQuery, selectedCategory, selectedVideoType, videoList, isShortVideo, classId]);
 
   const featuredVideo = useMemo(
     () => (filteredVideos.length > 0 ? filteredVideos[0] : null),
@@ -1506,7 +1513,7 @@ export default function VideoScreen({ navigation, route }) {
               style={styles.sectionTitle}
               maxFontSizeMultiplier={1.15}
             >
-              {selectedCategory === 'All' ? 'Explore Videos' : selectedCategory}
+              {selectedCategory === 'All' ? (className ? `${className} Videos` : 'Explore Videos') : selectedCategory}
             </Text>
           </TouchableOpacity>
 

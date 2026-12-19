@@ -1,4 +1,5 @@
 const Video = require("../models/videoModel");
+const ClassModel = require("../../mobile/models/ClassModel");
 const youtubeSyncService = require("../services/youtubeSyncService");
 const { checkClassAccess } = require("../../middleware/authMiddleware");
 const { logActivity } = require("../../utils/activityLogger");
@@ -14,6 +15,7 @@ const extractYouTubeId = (url) => {
 exports.getVideos = async (req, res, next) => {
     try {
         const classId = req.query.class_id ? Number(req.query.class_id) : null;
+        const classKeyParam = req.query.class || req.query.class_key || null;
         const videoType = req.query.video_type ? String(req.query.video_type).toUpperCase() : null;
         const category = req.query.category ? String(req.query.category).trim() : null;
         const search = req.query.search ? String(req.query.search).trim().toLowerCase() : null;
@@ -33,12 +35,23 @@ exports.getVideos = async (req, res, next) => {
             }
         }
 
+        let resolvedClassId = classId;
+        if (!resolvedClassId && classKeyParam) {
+            try {
+                const normalizedKey = String(classKeyParam).trim().toLowerCase().replace(/\s+/g, "");
+                const cls = await ClassModel.getClassByKey(normalizedKey);
+                if (cls && cls.id) {
+                    resolvedClassId = Number(cls.id);
+                }
+            } catch (_) {}
+        }
+
         Video.getAll(async (err, results) => {
             if (err) return next(err);
             let list = results || [];
 
-            if (classId) {
-                list = list.filter(v => v.class_id === classId);
+            if (resolvedClassId) {
+                list = list.filter(v => Number(v.class_id) === Number(resolvedClassId));
             }
             if (videoType === "SHORT" || videoType === "LONG") {
                 list = list.filter(v => (v.video_type || "LONG") === videoType);

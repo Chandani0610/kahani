@@ -75,6 +75,8 @@ export const OFFICIAL_CHANNEL_VIDEO_IDS = new Set([
 ]);
 
 let inMemoryVideoCache = null;
+const inMemoryVideoCacheByClass = {};
+const CLASS_STORAGE_KEY_PREFIX = '@kahaniland_cached_videos_class_';
 
 // Eagerly restore cache from safeStorage if available
 if (safeStorage && typeof safeStorage.getItem === 'function') {
@@ -148,7 +150,17 @@ export const videoService = {
    * Instantly returns initial video data without waiting for network.
    * Priority: In-Memory Cache -> DEFAULT_VIDEOS with pre-populated thumbnails.
    */
-  getInitialVideos: () => {
+  getInitialVideos: (classId = null) => {
+    if (classId !== null && classId !== undefined && classId !== '') {
+      const key = String(classId);
+      if (Array.isArray(inMemoryVideoCacheByClass[key]) && inMemoryVideoCacheByClass[key].length > 0) {
+        return inMemoryVideoCacheByClass[key];
+      }
+      if (Array.isArray(inMemoryVideoCache) && inMemoryVideoCache.length > 0) {
+        return inMemoryVideoCache.filter((v) => Number(v.class_id) === Number(classId));
+      }
+      return [];
+    }
     if (Array.isArray(inMemoryVideoCache) && inMemoryVideoCache.length > 0) {
       return inMemoryVideoCache;
     }
@@ -169,8 +181,36 @@ export const videoService = {
 
   fetchVideos: async (options = {}) => {
     const forceRefresh = options?.forceRefresh === true;
+    const classId = options?.classId ?? options?.class_id ?? null;
+    const classKey = options?.classKey ?? options?.class ?? null;
+    const hasClassFilter =
+      (classId !== null && classId !== undefined && classId !== '') ||
+      Boolean(classKey);
+
     try {
-      const response = await api.get(ENDPOINTS.CONTENT.VIDEOS, { forceRefresh });
+      const queryParams = [];
+      if (classKey) {
+        queryParams.push(`class=${encodeURIComponent(classKey)}`);
+      } else if (classId !== null && classId !== undefined && classId !== '') {
+        queryParams.push(`class_id=${encodeURIComponent(classId)}`);
+      }
+      const endpoint =
+        queryParams.length > 0
+          ? `${ENDPOINTS.CONTENT.VIDEOS}?${queryParams.join('&')}`
+          : ENDPOINTS.CONTENT.VIDEOS;
+
+      let response;
+      try {
+        response = await api.get(endpoint, { forceRefresh });
+      } catch (primaryErr) {
+        // Fallback to unfiltered /videos if class_id returns 403 for guest preview
+        if (hasClassFilter) {
+          response = await api.get(ENDPOINTS.CONTENT.VIDEOS, { forceRefresh });
+        } else {
+          throw primaryErr;
+        }
+      }
+
       const raw = Array.isArray(response?.data)
         ? response.data
         : (response?.data?.data || response?.data?.videos || (Array.isArray(response) ? response : null));
@@ -184,9 +224,22 @@ export const videoService = {
           .map(mapRawVideo)
           .filter((v) => {
             if (!v || !v.id || seenIds.has(v.id)) return false;
+            if (classId !== null && classId !== undefined && classId !== '') {
+              if (Number(v.class_id) !== Number(classId)) return false;
+            }
             seenIds.add(v.id);
             return true;
           });
+
+        if (classId !== null && classId !== undefined && classId !== '') {
+          const cKey = String(classId);
+          inMemoryVideoCacheByClass[cKey] = mapped;
+          if (safeStorage && typeof safeStorage.setItem === 'function') {
+            safeStorage.setItem(`${CLASS_STORAGE_KEY_PREFIX}${cKey}`, mapped).catch(() => {});
+          }
+          return mapped;
+        }
+
         const finalVideos = mapped;
         inMemoryVideoCache = finalVideos;
         if (safeStorage && typeof safeStorage.setItem === 'function') {
@@ -196,6 +249,15 @@ export const videoService = {
       }
     } catch (err) {
       console.warn('⚠️ Offline / Backend video fetch failed:', err.message);
+      if (classId !== null && classId !== undefined && classId !== '') {
+        const cKey = String(classId);
+        if (Array.isArray(inMemoryVideoCacheByClass[cKey])) {
+          return inMemoryVideoCacheByClass[cKey];
+        }
+        return Array.isArray(inMemoryVideoCache)
+          ? inMemoryVideoCache.filter((v) => Number(v.class_id) === Number(classId))
+          : [];
+      }
       return Array.isArray(inMemoryVideoCache) ? inMemoryVideoCache : [];
     }
     return Array.isArray(inMemoryVideoCache) ? inMemoryVideoCache : [];

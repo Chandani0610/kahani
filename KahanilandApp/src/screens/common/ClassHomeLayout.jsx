@@ -393,8 +393,8 @@ const SubjectCard = React.memo(({
   }, [cardScaleAnim, reducedMotion]);
 
   const handlePress = useCallback(() => {
-    navigateToSubject(subject.screen, index);
-  }, [subject.screen, index, navigateToSubject]);
+    navigateToSubject(subject.screen, subject.params);
+  }, [subject.screen, subject.params, navigateToSubject]);
 
   const finalScale = cardScaleAnim || 1;
   const enterY = enterAnim.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
@@ -722,7 +722,7 @@ const ClassHomeLayout = ({
   }, [subjects, searchQuery]);
 
   // Navigation handlers
-  const navigateToSubject = useCallback((screenName) => {
+  const navigateToSubject = useCallback((screenName, params) => {
     if (isNavigatingRef.current) return;
     isNavigatingRef.current = true;
     setTimeout(() => {
@@ -738,7 +738,11 @@ const ClassHomeLayout = ({
     } catch (_) {}
 
     try {
-      navigation.navigate(targetScreen);
+      if (params && typeof params === 'object') {
+        navigation.navigate(targetScreen, params);
+      } else {
+        navigation.navigate(targetScreen);
+      }
     } catch (err) {
       console.warn('Navigation error:', err);
       try {

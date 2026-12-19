@@ -87,6 +87,27 @@ const SUBJECTS = [
     lessons: 6,
     emoji: '🧠',
   },
+  {
+    id: 9,
+    name: 'Stories',
+    tagline: 'Moral & Adventure Tales!',
+    artType: 'stories',
+    cardGradient: ['#FFF1F2', '#FFE4E6'],
+    screen: 'Class1Stories',
+    lessons: 3,
+    emoji: '📖',
+  },
+  {
+    id: 10,
+    name: 'Videos',
+    tagline: 'Watch Fun Story Videos!',
+    artType: 'videos',
+    cardGradient: ['#F3E8FF', '#E9D5FF'],
+    screen: 'VideoScreen',
+    params: { classId: 4, classKey: 'class1', className: 'Class 1' },
+    lessons: 2,
+    emoji: '🎬',
+  },
 ];
 
 const Class1Home = () => (

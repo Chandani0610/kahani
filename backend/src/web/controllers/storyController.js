@@ -413,6 +413,11 @@ const inferClassIdFromAgeGroup = (ageGroupVal) => {
     if (token === "nursery") return 1;
     if (token === "lkg") return 2;
     if (token === "ukg") return 3;
+    if (token === "class1" || token === "class 1") return 4;
+    if (token === "class2" || token === "class 2") return 5;
+    if (token === "class3" || token === "class 3") return 6;
+    if (token === "class4" || token === "class 4") return 7;
+    if (token === "class5" || token === "class 5") return 8;
     return null;
 };
 
