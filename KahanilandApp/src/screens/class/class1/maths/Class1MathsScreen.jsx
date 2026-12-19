@@ -14,6 +14,51 @@ import { useScreenInsets } from '../../../../hooks/useScreenInsets';
 import { moderateScale } from '../../../../utils/responsive';
 
 
+const ONES_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS_WORDS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+const numberToEnglishWord = (n) => {
+  if (n === 100) return 'One Hundred';
+  if (n < 20) return ONES_WORDS[n] || String(n);
+  const t = Math.floor(n / 10);
+  const o = n % 10;
+  return o === 0 ? TENS_WORDS[t] : `${TENS_WORDS[t]}-${ONES_WORDS[o]}`;
+};
+
+const SKIP_COUNTING_SETS = [
+  { label: 'By 2s', nums: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20], color: '#0EA5E9' },
+  { label: 'By 5s', nums: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50], color: '#10B981' },
+  { label: 'By 10s', nums: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], color: '#8B5CF6' },
+];
+
+const BEFORE_AFTER_PUZZLES = [
+  { prompt: 'What comes BEFORE 15?', options: ['13', '14', '16'], answer: '14' },
+  { prompt: 'What comes AFTER 29?', options: ['28', '30', '31'], answer: '30' },
+  { prompt: 'What comes BETWEEN 44 and 46?', options: ['43', '45', '47'], answer: '45' },
+];
+
+const INDIAN_MONEY_ITEMS = [
+  { value: '₹1', label: '1 Rupee Coin', emoji: '🪙', color: '#64748B' },
+  { value: '₹2', label: '2 Rupees Coin', emoji: '🪙', color: '#475569' },
+  { value: '₹5', label: '5 Rupees Coin', emoji: '🪙', color: '#D97706' },
+  { value: '₹10', label: '10 Rupees Note', emoji: '💵', color: '#92400E' },
+  { value: '₹20', label: '20 Rupees Note', emoji: '💵', color: '#EA580C' },
+  { value: '₹50', label: '50 Rupees Note', emoji: '💵', color: '#0284C7' },
+  { value: '₹100', label: '100 Rupees Note', emoji: '💵', color: '#7C3AED' },
+];
+
+const CLOCK_TIMES = [
+  { time: '3:00', label: "3 O'Clock", emoji: '🕒', desc: 'Short hand on 3, long hand on 12' },
+  { time: '6:00', label: "6 O'Clock", emoji: '🕕', desc: 'Short hand on 6, long hand on 12' },
+  { time: '9:00', label: "9 O'Clock", emoji: '🕘', desc: 'Short hand on 9, long hand on 12' },
+  { time: '12:00', label: "12 O'Clock", emoji: '🕛', desc: 'Both hands on 12 (Noon)' },
+];
+
+const MEASUREMENT_CARDS = [
+  { title: 'Long & Short', emoji: '📏', example: 'A train 🚆 is LONG, a pencil ✏️ is SHORT.', color: '#0EA5E9' },
+  { title: 'Heavy & Light', emoji: '⚖️', example: 'An elephant 🐘 is HEAVY, a feather 🪶 is LIGHT.', color: '#10B981' },
+  { title: 'Tall & Short', emoji: '🦒', example: 'A giraffe 🦒 is TALL, a rabbit 🐰 is SHORT.', color: '#F59E0B' },
+];
+
 const Class1MathsScreen = ({ navigation, route }) => {
   const { statusBarHeight, bottom: bottomInset, headerMinHeight, headerPaddingTop, headerPaddingBottom } = useScreenInsets();
   const [selectedOperation, setSelectedOperation] = useState(route?.params?.topicId || null);
@@ -52,7 +97,12 @@ const Class1MathsScreen = ({ navigation, route }) => {
   const [compareSelected, setCompareSelected] = useState(null);
 
   // Interactive spotlight states
-  const [activeCountingNum, setActiveCountingNum] = useState(null);
+  const [activeCountingNum, setActiveCountingNum] = useState(14);
+  const [countingRangeStart, setCountingRangeStart] = useState(1);
+  const [activeSkipIdx, setActiveSkipIdx] = useState(0);
+  const [beforeAfterAns, setBeforeAfterAns] = useState({});
+  const [orderChoice, setOrderChoice] = useState(null);
+  const [wordProblemChoice, setWordProblemChoice] = useState(null);
   const [activeShape, setActiveShape] = useState(null);
 
 
@@ -316,36 +366,96 @@ const Class1MathsScreen = ({ navigation, route }) => {
 
         </View>
 
+        {/* 1-100 Number Range Tabs */}
+        <View style={styles.rangeTabRow}>
+          {[1, 21, 41, 61, 81].map((start) => (
+            <TouchableOpacity
+              key={start}
+              style={[styles.rangeTabPill, countingRangeStart === start && styles.rangeTabPillActive]}
+              onPress={() => { Vibration.vibrate(6); setCountingRangeStart(start); }}
+            >
+              <Text style={[styles.rangeTabText, countingRangeStart === start && styles.rangeTabTextActive]} numberOfLines={1}>
+                {start}–{start + 19}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
         <View style={styles.countingGrid}>
-          {countingData.map((item) => {
-            const isSelected = activeCountingNum === item.num;
+          {Array.from({ length: 20 }, (_, idx) => countingRangeStart + idx).map((numVal) => {
+            const existing = countingData.find((c) => c.num === numVal);
+            const wordLabel = existing ? existing.word : numberToEnglishWord(numVal);
+            const isSelected = activeCountingNum === numVal;
             return (
               <TouchableOpacity
-                key={item.num}
-                activeOpacity={0.7}
+                key={numVal}
+                activeOpacity={0.75}
                 onPress={() => {
                   Vibration.vibrate(8);
-                  setActiveCountingNum(item.num);
+                  setActiveCountingNum(numVal);
                 }}
                 style={[
                   styles.countingBox,
-                  { backgroundColor: countingColors[(item.num - 1) % countingColors.length] },
-                  isSelected && { borderWidth: 3, borderColor: '#0284C7', transform: [{ scale: 1.05 }] },
+                  { backgroundColor: countingColors[(numVal - 1) % countingColors.length] },
+                  isSelected && { borderWidth: 3, borderColor: '#0284C7', transform: [{ scale: 1.04 }] },
                 ]}
               >
-                <Text style={styles.countingNumber}>{item.num}</Text>
-                <Text style={styles.countingWordText}>{item.word}</Text>
-                <Text style={styles.countingHindiText}>{item.hindi}</Text>
+                <Text style={styles.countingNumber}>{numVal}</Text>
+                <Text style={styles.countingWordText} numberOfLines={1} adjustsFontSizeToFit>{wordLabel}</Text>
+                {existing?.hindi ? (
+                  <Text style={styles.countingHindiText}>{existing.hindi}</Text>
+                ) : null}
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <View style={[styles.funFactBox, { backgroundColor: '#E0F2FE', borderColor: '#BAE6FD', marginTop: 14 }]}>
-          <Text style={[styles.funFactTitle, { color: '#0284C7' }]}>💡 Class 1 Place Value Tip!</Text>
-          <Text style={styles.funFactText}>
-            In numbers 11 to 20: 10 is 1 Ten. 14 is 1 Ten + 4 Ones. 20 is 2 Tens! 🔟
-          </Text>
+        {/* Interactive Place Value: Tens & Ones */}
+        {(() => {
+          const pvNum = activeCountingNum || 14;
+          const tens = Math.floor(pvNum / 10);
+          const ones = pvNum % 10;
+          return (
+            <View style={styles.placeValueCard}>
+              <Text style={styles.placeValueTitle}>🧱 Place Value of {pvNum} ({numberToEnglishWord(pvNum)})</Text>
+              <View style={styles.placeValueRow}>
+                <View style={styles.pvCol}>
+                  <Text style={styles.pvDigit}>{tens}</Text>
+                  <Text style={styles.pvLabel}>{tens === 1 ? 'Ten' : 'Tens'}</Text>
+                  <Text style={styles.pvBlocks}>{'🔟'.repeat(Math.min(tens, 10)) || '—'}</Text>
+                </View>
+                <Text style={styles.pvPlus}>+</Text>
+                <View style={styles.pvCol}>
+                  <Text style={styles.pvDigit}>{ones}</Text>
+                  <Text style={styles.pvLabel}>{ones === 1 ? 'One' : 'Ones'}</Text>
+                  <Text style={styles.pvBlocks}>{'🟦'.repeat(ones) || '0'}</Text>
+                </View>
+              </View>
+            </View>
+          );
+        })()}
+
+        {/* Skip Counting */}
+        <View style={styles.placeValueCard}>
+          <Text style={styles.placeValueTitle}>🦘 Skip Counting</Text>
+          <View style={styles.rangeTabRow}>
+            {SKIP_COUNTING_SETS.map((sk, idx) => (
+              <TouchableOpacity
+                key={sk.label}
+                style={[styles.rangeTabPill, activeSkipIdx === idx && { backgroundColor: sk.color, borderColor: sk.color }]}
+                onPress={() => { Vibration.vibrate(6); setActiveSkipIdx(idx); }}
+              >
+                <Text style={[styles.rangeTabText, activeSkipIdx === idx && styles.rangeTabTextActive]}>{sk.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={styles.skipNumsWrap}>
+            {SKIP_COUNTING_SETS[activeSkipIdx].nums.map((n) => (
+              <View key={n} style={[styles.skipNumChip, { borderColor: SKIP_COUNTING_SETS[activeSkipIdx].color }]}>
+                <Text style={[styles.skipNumText, { color: SKIP_COUNTING_SETS[activeSkipIdx].color }]}>{n}</Text>
+              </View>
+            ))}
+          </View>
         </View>
       </View>
     );
@@ -432,6 +542,55 @@ const Class1MathsScreen = ({ navigation, route }) => {
           The alligator mouth &gt; always opens to eat the bigger, juicier number! 🐊
         </Text>
       </View>
+
+      {/* Before, After & Between */}
+      <View style={[styles.placeValueCard, { marginTop: 14, borderColor: '#FDE68A' }]}>
+        <Text style={[styles.placeValueTitle, { color: '#D97706' }]}>🔢 Before, After & Between</Text>
+        {BEFORE_AFTER_PUZZLES.map((pz, idx) => {
+          const chosen = beforeAfterAns[idx];
+          const ok = chosen === pz.answer;
+          return (
+            <View key={pz.prompt} style={styles.baPuzzleRow}>
+              <Text style={styles.baPrompt}>{pz.prompt}</Text>
+              <View style={styles.baOptsRow}>
+                {pz.options.map((opt) => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[
+                      styles.baOptBtn,
+                      chosen === opt && { backgroundColor: ok ? '#10B981' : '#EF4444' },
+                    ]}
+                    onPress={() => { Vibration.vibrate(6); setBeforeAfterAns((p) => ({ ...p, [idx]: opt })); }}
+                  >
+                    <Text style={[styles.baOptText, chosen === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Ascending & Descending Order */}
+      <View style={[styles.placeValueCard, { marginTop: 12, borderColor: '#FDE68A' }]}>
+        <Text style={[styles.placeValueTitle, { color: '#D97706' }]}>📶 Ascending Order (Small → Big)</Text>
+        <Text style={styles.baPrompt}>Arrange 18, 7, 25, 12 from smallest to biggest:</Text>
+        <View style={styles.baOptsRow}>
+          {['7, 12, 18, 25', '25, 18, 12, 7'].map((opt) => (
+            <TouchableOpacity
+              key={opt}
+              style={[
+                styles.baOptBtn,
+                { flex: 1 },
+                orderChoice === opt && { backgroundColor: opt === '7, 12, 18, 25' ? '#10B981' : '#EF4444' },
+              ]}
+              onPress={() => { Vibration.vibrate(6); setOrderChoice(opt); }}
+            >
+              <Text style={[styles.baOptText, orderChoice === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
     </View>
   );
 
@@ -485,6 +644,55 @@ const Class1MathsScreen = ({ navigation, route }) => {
         <Text style={styles.funFactText}>
           Shapes are everywhere around us - from the circle of the sun to the square of a window! 🌍
         </Text>
+      </View>
+
+      {/* Measurement */}
+      <View style={[styles.placeValueCard, { marginTop: 14, borderColor: '#DDD6FE' }]}>
+        <Text style={[styles.placeValueTitle, { color: '#7C3AED' }]}>📏 Measurement Basics</Text>
+        {MEASUREMENT_CARDS.map((m) => (
+          <View key={m.title} style={[styles.measureRow, { borderLeftColor: m.color }]}>
+            <Text style={styles.measureTitle}>{m.emoji} {m.title}</Text>
+            <Text style={styles.measureEx}>{m.example}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Time - Clock Basics */}
+      <View style={[styles.placeValueCard, { marginTop: 12, borderColor: '#DDD6FE' }]}>
+        <Text style={[styles.placeValueTitle, { color: '#7C3AED' }]}>🕒 Time & Clock Basics</Text>
+        <View style={styles.clockGrid}>
+          {CLOCK_TIMES.map((c) => (
+            <View key={c.time} style={styles.clockCard}>
+              <Text style={styles.clockEmoji}>{c.emoji}</Text>
+              <Text style={styles.clockLabel}>{c.label}</Text>
+              <Text style={styles.clockDesc}>{c.desc}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* Days & Months */}
+      <View style={[styles.placeValueCard, { marginTop: 12, borderColor: '#DDD6FE' }]}>
+        <Text style={[styles.placeValueTitle, { color: '#7C3AED' }]}>📅 7 Days & 12 Months</Text>
+        <Text style={styles.measureEx}>
+          Days: Mon • Tue • Wed • Thu • Fri • Sat • Sun
+        </Text>
+        <Text style={[styles.measureEx, { marginTop: 4 }]}>
+          Months: Jan • Feb • Mar • Apr • May • Jun • Jul • Aug • Sep • Oct • Nov • Dec
+        </Text>
+      </View>
+
+      {/* Indian Money */}
+      <View style={[styles.placeValueCard, { marginTop: 12, borderColor: '#DDD6FE' }]}>
+        <Text style={[styles.placeValueTitle, { color: '#7C3AED' }]}>🪙 Indian Money (Coins & Notes)</Text>
+        <View style={styles.skipNumsWrap}>
+          {INDIAN_MONEY_ITEMS.map((m) => (
+            <View key={m.value} style={[styles.moneyPill, { borderColor: m.color }]}>
+              <Text style={[styles.moneyVal, { color: m.color }]}>{m.emoji} {m.value}</Text>
+              <Text style={styles.moneyLbl}>{m.label}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     </View>
   );
@@ -580,6 +788,29 @@ const Class1MathsScreen = ({ navigation, route }) => {
             {op === 'subtraction' && 'Subtraction helps us take away items and count what remains behind! 🎈➖🎈'}
           </Text>
         </View>
+
+        {op === 'addition' && (
+          <View style={[styles.placeValueCard, { marginTop: 12, borderColor: '#FECACA' }]}>
+            <Text style={[styles.placeValueTitle, { color: '#DC2626' }]}>🧺 Equal Groups (Intro to Multiplication)</Text>
+            <Text style={styles.measureEx}>2 groups of 3 apples (🍎🍎🍎 + 🍎🍎🍎) = 6 apples!</Text>
+            <Text style={[styles.placeValueTitle, { color: '#DC2626', marginTop: 10 }]}>📝 Simple Word Problem</Text>
+            <Text style={styles.measureEx}>Riya has 4 mangoes 🥭. Aman gives her 3 more. How many mangoes in all?</Text>
+            <View style={[styles.baOptsRow, { marginTop: 8 }]}>
+              {['6', '7', '8'].map((opt) => (
+                <TouchableOpacity
+                  key={opt}
+                  style={[
+                    styles.baOptBtn,
+                    wordProblemChoice === opt && { backgroundColor: opt === '7' ? '#10B981' : '#EF4444' },
+                  ]}
+                  onPress={() => { Vibration.vibrate(6); setWordProblemChoice(opt); }}
+                >
+                  <Text style={[styles.baOptText, wordProblemChoice === opt && { color: '#FFFFFF' }]}>{opt} 🥭</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        )}
       </View>
     );
   };
@@ -1676,6 +1907,190 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: 95,
     backgroundColor: 'rgba(255, 255, 255, 0.42)',
+  },
+  rangeTabRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 12,
+  },
+  rangeTabPill: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    alignItems: 'center',
+  },
+  rangeTabPillActive: {
+    backgroundColor: '#0284C7',
+    borderColor: '#0284C7',
+  },
+  rangeTabText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#0369A1',
+  },
+  rangeTabTextActive: {
+    color: '#FFFFFF',
+  },
+  placeValueCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    marginTop: 12,
+  },
+  placeValueTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#0284C7',
+    marginBottom: 8,
+  },
+  placeValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  pvCol: {
+    flex: 1,
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 10,
+  },
+  pvDigit: {
+    fontSize: 26,
+    fontWeight: '900',
+    color: '#0F172A',
+  },
+  pvLabel: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#475569',
+  },
+  pvBlocks: {
+    fontSize: 13,
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  pvPlus: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: '#64748B',
+    marginHorizontal: 8,
+  },
+  skipNumsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+  },
+  skipNumChip: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  skipNumText: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  baPuzzleRow: {
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+    gap: 6,
+  },
+  baPrompt: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  baOptsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  baOptBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  baOptText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  measureRow: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 10,
+    borderLeftWidth: 4,
+    marginBottom: 8,
+  },
+  measureTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  measureEx: {
+    fontSize: 12.5,
+    color: '#475569',
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  clockGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  clockCard: {
+    width: '48%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 10,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#EDE9FE',
+  },
+  clockEmoji: {
+    fontSize: 28,
+  },
+  clockLabel: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#5B21B6',
+    marginTop: 2,
+  },
+  clockDesc: {
+    fontSize: 11,
+    color: '#475569',
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  moneyPill: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    alignItems: 'center',
+    minWidth: 96,
+  },
+  moneyVal: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  moneyLbl: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+    marginTop: 2,
   },
 });
 

@@ -24,6 +24,22 @@ import { useScreenInsets } from '../../../../hooks/useScreenInsets';
 import { moderateScale } from '../../../../utils/responsive';
 
 
+const SCIENCE_TOPIC_QUIZ = {
+  living: { q: 'Which of these is a LIVING thing?', opts: ['Toy Car 🚗', 'Puppy 🐶', 'School Bag 🎒'], ans: 'Puppy 🐶' },
+  sky: { q: 'How many colors are in a Rainbow?', opts: ['5', '7', '9'], ans: '7' },
+  plants: { q: 'Which part of a plant drinks water from the soil?', opts: ['Roots 🌱', 'Flower 🌸', 'Fruit 🥭'], ans: 'Roots 🌱' },
+  flowers: { q: 'Which is the National Flower of India?', opts: ['Rose 🌹', 'Lotus 🪷', 'Lily 🌺'], ans: 'Lotus 🪷' },
+  animals: { q: 'True or False: A Lion is a wild animal.', opts: ['True', 'False'], ans: 'True' },
+  weather: { q: 'Air & Water: We need clean ___ to breathe.', opts: ['Air 🌬️', 'Stone 🪨', 'Plastic'], ans: 'Air 🌬️' },
+  body: { q: 'Which sense organ helps us SEE?', opts: ['Ears 👂', 'Eyes 👀', 'Nose 👃'], ans: 'Eyes 👀' },
+  food: { q: 'Which food makes our bones strong?', opts: ['Milk 🥛', 'Chips', 'Candy 🍬'], ans: 'Milk 🥛' },
+};
+
+const AIR_WATER_CARDS = [
+  { title: 'Clean Water 💧', desc: 'We need water to drink, bathe, cook food, and water plants. Never waste water!' },
+  { title: 'Fresh Air 🌬️', desc: 'We cannot see air, but we feel it when wind blows! Plants keep the air clean and fresh.' },
+];
+
 const DEFAULT_TOPICS = [
   {
     id: 'living',
@@ -207,6 +223,7 @@ const FUN_FACTS = {
 const Class1ScienceScreen = ({ navigation, route }) => {
   const { statusBarHeight, headerMinHeight, headerPaddingTop, headerPaddingBottom } = useScreenInsets();
   const [selectedTopic, setSelectedTopic] = useState(route?.params?.topicId || null);
+  const [sciQuizAns, setSciQuizAns] = useState({});
   const [completedTopics, setCompletedTopics] = useState([]);
   const [exploredItems, setExploredItems] = useState({});
 
@@ -578,6 +595,41 @@ const Class1ScienceScreen = ({ navigation, route }) => {
         showsVerticalScrollIndicator={false}
       >
         {renderTopic(selectedTopic)}
+
+        {selectedTopic === 'weather' && (
+          <View style={styles.evsExtraCard}>
+            <Text style={styles.evsExtraTitle}>💧 Air & Water in Our Surroundings</Text>
+            {AIR_WATER_CARDS.map((aw) => (
+              <View key={aw.title} style={styles.evsInfoRow}>
+                <Text style={styles.evsInfoTitle}>{aw.title}</Text>
+                <Text style={styles.evsInfoDesc}>{aw.desc}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {SCIENCE_TOPIC_QUIZ[selectedTopic] && (() => {
+          const qz = SCIENCE_TOPIC_QUIZ[selectedTopic];
+          const picked = sciQuizAns[selectedTopic];
+          const ok = picked === qz.ans;
+          return (
+            <View style={styles.evsExtraCard}>
+              <Text style={styles.evsExtraTitle}>🧠 Quick Science Check</Text>
+              <Text style={styles.evsQuizQ}>{qz.q}</Text>
+              <View style={styles.evsQuizOpts}>
+                {qz.opts.map((opt) => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[styles.evsQuizBtn, picked === opt && { backgroundColor: ok ? '#10B981' : '#EF4444' }]}
+                    onPress={() => { Vibration.vibrate(8); setSciQuizAns((prev) => ({ ...prev, [selectedTopic]: opt })); }}
+                  >
+                    <Text style={[styles.evsQuizBtnText, picked === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          );
+        })()}
 
         <TopicUnlockBar
           classKey="class1"
@@ -1188,6 +1240,61 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: 95,
     backgroundColor: 'rgba(255, 255, 255, 0.42)',
+  },
+  evsExtraCard: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#D1FAE5',
+    gap: 8,
+  },
+  evsExtraTitle: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    color: '#065F46',
+  },
+  evsInfoRow: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    padding: 10,
+  },
+  evsInfoTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#047857',
+  },
+  evsInfoDesc: {
+    fontSize: 12.5,
+    color: '#334155',
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  evsQuizQ: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  evsQuizOpts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  evsQuizBtn: {
+    flex: 1,
+    minWidth: 90,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  evsQuizBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#334155',
   },
 });
 

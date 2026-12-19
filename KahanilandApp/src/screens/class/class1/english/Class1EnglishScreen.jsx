@@ -4,7 +4,7 @@ import MascotFooterBanner from '../../../../components/MascotFooterBanner';
 import SubjectProgressBanner from '../../../../components/SubjectProgressBanner';
 import TopicUnlockBar from '../../../../components/TopicUnlockBar';
 import { AnimatedPressable, FadeSlideIn } from '../../../../components/AnimatedUI';
-import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import React, { memo, useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -16,7 +16,13 @@ import {
   StatusBar,
   Vibration,
   BackHandler,
+  Animated,
+  PanResponder,
+  KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import LinearGradient from 'react-native-linear-gradient';
 import { useScreenInsets } from '../../../../hooks/useScreenInsets';
@@ -24,12 +30,340 @@ import { moderateScale } from '../../../../utils/responsive';
 import safeStorage from '../../../../utils/storage';
 import classProgressService from '../../../../services/classProgressService';
 import SoundHelper from '../../../../utils/SoundHelper';
+import { CuteAppleIllustration } from '../../../common/AlphabetLearningScreen';
+import { ALPHABET_BY_LETTER } from '../../../../data/alphabetData';
 
 const SAVED_WORDS_STORAGE_KEY = '@kahaniland_class1_english_saved_words';
 
+// Exact pastel card themes matching Nursery Alphabet Learning Page
+const NURSERY_PASTEL_THEMES = [
+  { gradient: ['#FFFFFF', '#FFE8EE'], accent: '#DC2626', pillBg: '#FEE2E2', border: '#FDA4AF', shadow: '#FB7185' },
+  { gradient: ['#FFFFFF', '#E8F2FF'], accent: '#1D4ED8', pillBg: '#DBEAFE', border: '#93C5FD', shadow: '#60A5FA' },
+  { gradient: ['#FFFFFF', '#E6FAEE'], accent: '#15803D', pillBg: '#DCFCE7', border: '#86EFAC', shadow: '#4ADE80' },
+  { gradient: ['#FFFFFF', '#FFF0E0'], accent: '#EA580C', pillBg: '#FFEDD5', border: '#FDBA74', shadow: '#FB923C' },
+  { gradient: ['#FFFFFF', '#F3E8FF'], accent: '#7C3AED', pillBg: '#F3E8FF', border: '#D8B4FE', shadow: '#A78BFA' },
+];
+
+const CLASS1_ALPHABET_DATA = [
+  { letter: 'A', phonics: 'A for Apple', emoji: '🍎', sample: 'Apple' },
+  { letter: 'B', phonics: 'B for Ball', emoji: '⚽', sample: 'Ball' },
+  { letter: 'C', phonics: 'C for Cat', emoji: '🐱', sample: 'Cat' },
+  { letter: 'D', phonics: 'D for Dog', emoji: '🐶', sample: 'Dog' },
+  { letter: 'E', phonics: 'E for Elephant', emoji: '🐘', sample: 'Elephant' },
+  { letter: 'F', phonics: 'F for Fish', emoji: '🐟', sample: 'Fish' },
+  { letter: 'G', phonics: 'G for Grapes', emoji: '🍇', sample: 'Grapes' },
+  { letter: 'H', phonics: 'H for Hat', emoji: '🎩', sample: 'Hat' },
+  { letter: 'I', phonics: 'I for Ice Cream', emoji: '🍦', sample: 'Ice cream' },
+  { letter: 'J', phonics: 'J for Jug', emoji: '🫖', sample: 'Jug' },
+  { letter: 'K', phonics: 'K for Kite', emoji: '🪁', sample: 'Kite' },
+  { letter: 'L', phonics: 'L for Lion', emoji: '🦁', sample: 'Lion' },
+  { letter: 'M', phonics: 'M for Mango', emoji: '🥭', sample: 'Mango' },
+  { letter: 'N', phonics: 'N for Nest', emoji: '🪺', sample: 'Nest' },
+  { letter: 'O', phonics: 'O for Orange', emoji: '🍊', sample: 'Orange' },
+  { letter: 'P', phonics: 'P for Pencil', emoji: '✏️', sample: 'Pencil' },
+  { letter: 'Q', phonics: 'Q for Queen', emoji: '👑', sample: 'Queen' },
+  { letter: 'R', phonics: 'R for Rainbow', emoji: '🌈', sample: 'Rainbow' },
+  { letter: 'S', phonics: 'S for Sun', emoji: '☀️', sample: 'Sun' },
+  { letter: 'T', phonics: 'T for Tree', emoji: '🌳', sample: 'Tree' },
+  { letter: 'U', phonics: 'U for Umbrella', emoji: '☂️', sample: 'Umbrella' },
+  { letter: 'V', phonics: 'V for Van', emoji: '🚐', sample: 'Van' },
+  { letter: 'W', phonics: 'W for Watch', emoji: '⌚', sample: 'Watch' },
+  { letter: 'X', phonics: 'X for Xylophone', emoji: '🎵', sample: 'Xylophone' },
+  { letter: 'Y', phonics: 'Y for Yacht', emoji: '⛵', sample: 'Yacht' },
+  { letter: 'Z', phonics: 'Z for Zebra', emoji: '🦓', sample: 'Zebra' },
+];
+
+const VOWELS_SET = new Set(['A', 'E', 'I', 'O', 'U']);
+
+const CVC_RHYMING_FAMILIES = [
+  { family: '-at', words: ['Cat', 'Bat', 'Hat', 'Mat'], emoji: '🐱', color: '#FF6B6B' },
+  { family: '-an', words: ['Fan', 'Man', 'Van', 'Pan'], emoji: '🚐', color: '#0EA5E9' },
+  { family: '-ig', words: ['Big', 'Dig', 'Pig', 'Wig'], emoji: '🐷', color: '#EC4899' },
+  { family: '-un', words: ['Sun', 'Bun', 'Fun', 'Run'], emoji: '☀️', color: '#F59E0B' },
+];
+
+const CLASS1_SIGHT_WORDS = [
+  'the', 'and', 'is', 'are', 'this', 'that', 'have', 'with', 'here', 'come', 'look', 'play',
+];
+
+const MISSING_LETTER_PUZZLES = [
+  { pattern: 'A _ P L E', answer: 'P', options: ['P', 'B', 'T'], full: 'APPLE', emoji: '🍎' },
+  { pattern: 'B _ L L', answer: 'A', options: ['E', 'A', 'O'], full: 'BALL', emoji: '⚽' },
+  { pattern: 'F I _ H', answer: 'S', options: ['C', 'S', 'Z'], full: 'FISH', emoji: '🐟' },
+  { pattern: 'T R _ E', answer: 'E', options: ['A', 'I', 'E'], full: 'TREE', emoji: '🌳' },
+];
+
+const ARTICLE_EXERCISES = [
+  { word: 'apple', emoji: '🍎', answer: 'an', reason: 'Starts with vowel sound "a"' },
+  { word: 'ball', emoji: '⚽', answer: 'a', reason: 'Starts with consonant sound "b"' },
+  { word: 'umbrella', emoji: '☂️', answer: 'an', reason: 'Starts with vowel sound "u"' },
+  { word: 'sun', emoji: '☀️', answer: 'the', reason: 'There is only one Sun' },
+];
+
+const GRAMMAR_CONCEPT_CARDS = [
+  { title: 'Naming Words (Nouns)', emoji: '🏷️', desc: 'Names of people, places, animals, or things.', examples: 'Boy, School, Dog, Book', color: '#0EA5E9' },
+  { title: 'Action Words (Verbs)', emoji: '🏃', desc: 'Words that show an action we do.', examples: 'Run, Jump, Read, Sing', color: '#10B981' },
+  { title: 'Singular & Plural', emoji: '🍎🍏', desc: 'One = Singular, Many = Plural (+s / +es).', examples: 'Cat → Cats, Box → Boxes', color: '#F59E0B' },
+];
+
+/**
+ * Memoized Nursery-reference Alphabet Card so drawing or modal updates never re-render the 26-card grid.
+ */
+const NurseryAlphabetCard = memo(({
+  item,
+  index,
+  isSelected,
+  isLowerCase,
+  cardWidth,
+  cardHeight,
+  illustrationSize,
+  speakerBtnSize,
+  onPress,
+  onSpeak,
+}) => {
+  const themeIndex = (item.letter.charCodeAt(0) - 65) % NURSERY_PASTEL_THEMES.length;
+  const pastel = NURSERY_PASTEL_THEMES[Math.max(0, themeIndex)];
+  const rich = ALPHABET_BY_LETTER[item.letter];
+  const wordStr = String(item.sample || '');
+  const wordFirstChar = wordStr.slice(0, 1);
+  const wordRest = wordStr.slice(1);
+  const displayLetter = isLowerCase
+    ? item.letter.toLowerCase()
+    : `${item.letter}${item.letter.toLowerCase()}`;
+
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`${item.letter} for ${item.sample}`}
+      activeOpacity={0.85}
+      onPress={() => onPress(item, index)}
+      style={[styles.nurseryCardAnimWrapper, { width: cardWidth, height: cardHeight }]}
+    >
+      <View style={[styles.nurseryCardOuter, { shadowColor: pastel.shadow }]}>
+        <LinearGradient
+          colors={pastel.gradient}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[
+            styles.nurseryCardFace,
+            {
+              borderColor: isSelected ? '#7C3AED' : pastel.border,
+              borderWidth: isSelected ? 2 : 1.5,
+            },
+          ]}
+        >
+          <View style={styles.nurseryCardTopRow}>
+            <Text
+              style={[
+                styles.nurseryLetterText,
+                {
+                  fontSize: Math.round(cardWidth * 0.23),
+                  lineHeight: Math.round(cardWidth * 0.26),
+                  color: pastel.accent,
+                },
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
+              {displayLetter}
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => onSpeak(item)}
+              activeOpacity={0.75}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel={`Speak ${item.letter}`}
+              style={[
+                styles.nurserySpeakerBadge,
+                {
+                  width: speakerBtnSize,
+                  height: speakerBtnSize,
+                  borderRadius: speakerBtnSize / 2,
+                },
+              ]}
+            >
+              <Icon
+                name="volume-up"
+                size={Math.max(11, Math.round(speakerBtnSize * 0.58))}
+                color="#FFFFFF"
+              />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.nurseryCenterShowcase}>
+            {item.letter === 'A' ? (
+              <CuteAppleIllustration size={illustrationSize} />
+            ) : (
+              <Text
+                style={{
+                  fontSize: Math.round(illustrationSize * 0.88),
+                  lineHeight: Math.round(illustrationSize * 1.02),
+                  textAlign: 'center',
+                }}
+              >
+                {item.emoji}
+              </Text>
+            )}
+          </View>
+
+          <View style={styles.nurseryCardBottomPanel}>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+              style={[
+                styles.nurseryWordText,
+                { fontSize: Math.max(11, Math.round(cardWidth * 0.125)) },
+              ]}
+            >
+              <Text style={{ color: pastel.accent }}>{wordFirstChar}</Text>
+              <Text style={{ color: '#1E293B' }}>{wordRest}</Text>
+            </Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+              style={[
+                styles.nurseryHindiText,
+                { fontSize: Math.max(9.5, Math.round(cardWidth * 0.095)) },
+              ]}
+            >
+              {rich?.hindiWord || rich?.hindiRoman || ''}
+            </Text>
+          </View>
+        </LinearGradient>
+      </View>
+    </TouchableOpacity>
+  );
+});
+
+/**
+ * Self-contained interactive SVG + PanResponder writing canvas.
+ * Isolates stroke state locally so 60fps drawing never re-renders the parent screen or modal header.
+ */
+const AlphabetWordCanvas = memo(({ word, accentColor = '#7C3AED', resetKey, canvasHeight = 146 }) => {
+  const [strokes, setStrokes] = useState([]);
+  const [currentPath, setCurrentPath] = useState('');
+  const currentPathRef = useRef('');
+  const lastPointRef = useRef(null);
+
+  useEffect(() => {
+    currentPathRef.current = '';
+    lastPointRef.current = null;
+    setStrokes([]);
+    setCurrentPath('');
+  }, [word, resetKey]);
+
+  const commitActiveStroke = useCallback(() => {
+    if (currentPathRef.current) {
+      const finished = currentPathRef.current;
+      setStrokes((prev) => [...prev, finished]);
+      currentPathRef.current = '';
+      lastPointRef.current = null;
+      setCurrentPath('');
+    }
+  }, []);
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (evt) => {
+          const { locationX, locationY } = evt.nativeEvent;
+          lastPointRef.current = { x: locationX, y: locationY };
+          const startPath = `M ${locationX.toFixed(1)} ${locationY.toFixed(1)}`;
+          currentPathRef.current = startPath;
+          setCurrentPath(startPath);
+        },
+        onPanResponderMove: (evt) => {
+          const { locationX, locationY } = evt.nativeEvent;
+          if (!currentPathRef.current) return;
+          const prev = lastPointRef.current;
+          if (prev) {
+            const dx = locationX - prev.x;
+            const dy = locationY - prev.y;
+            // Filter sub-2px jitter for smooth performance on low-end Android devices
+            if (dx * dx + dy * dy < 4) return;
+          }
+          lastPointRef.current = { x: locationX, y: locationY };
+          const nextPath = `${currentPathRef.current} L ${locationX.toFixed(1)} ${locationY.toFixed(1)}`;
+          currentPathRef.current = nextPath;
+          setCurrentPath(nextPath);
+        },
+        onPanResponderRelease: commitActiveStroke,
+        onPanResponderTerminate: commitActiveStroke,
+      }),
+    [commitActiveStroke]
+  );
+
+  return (
+    <View
+      style={[
+        styles.writingCanvasBox,
+        { height: canvasHeight, borderColor: `${accentColor}55` },
+      ]}
+      {...panResponder.panHandlers}
+    >
+      <View style={styles.writingGuideLines} pointerEvents="none">
+        <View style={[styles.guideLine, styles.alphaGuideLineRed]} />
+        <View style={[styles.guideLine, styles.alphaGuideLineBlue]} />
+        <View style={[styles.guideLine, styles.alphaGuideLineBlue]} />
+        <View style={[styles.guideLine, styles.alphaGuideLineRed]} />
+      </View>
+
+      <View style={styles.writingGuideWordWrap} pointerEvents="none">
+        <Text
+          style={styles.writingGuideWordText}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.45}
+        >
+          {word}
+        </Text>
+      </View>
+
+      <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+        {strokes.map((d, idx) => (
+          <Path
+            key={`stroke-${idx}`}
+            d={d}
+            stroke={accentColor}
+            strokeWidth={5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        ))}
+        {currentPath ? (
+          <Path
+            d={currentPath}
+            stroke={accentColor}
+            strokeWidth={5}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+        ) : null}
+      </Svg>
+
+      {strokes.length === 0 && !currentPath && (
+        <View style={styles.writingHintPill} pointerEvents="none">
+          <Text style={styles.writingHintText} numberOfLines={1}>
+            ✍️ Trace or write "{word}" here
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+});
+
 
 const Class1EnglishScreen = ({ navigation, route }) => {
-  const { statusBarHeight, bottom: bottomInset, headerMinHeight, headerPaddingTop, headerPaddingBottom } = useScreenInsets();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { statusBarHeight, bottom: bottomInset } = useScreenInsets();
   const [selectedTopic, setSelectedTopic] = useState(route?.params?.topicId || null);
 
   // Hardware back button support: when inside a topic page, return to main headings menu
@@ -53,8 +387,29 @@ const Class1EnglishScreen = ({ navigation, route }) => {
   const [wordSavedFeedback, setWordSavedFeedback] = useState(false);
   const [isLowerCase, setIsLowerCase] = useState(false);
   const [activeAlphabetItem, setActiveAlphabetItem] = useState(null);
+  const [alphabetModalVisible, setAlphabetModalVisible] = useState(false);
+  const [selectedAlphabetIndex, setSelectedAlphabetIndex] = useState(0);
+  const [canvasResetKey, setCanvasResetKey] = useState(0);
+  const [popupPracticeMode, setPopupPracticeMode] = useState('draw');
+  const [popupTypedWord, setPopupTypedWord] = useState('');
+  const [popupWordSaved, setPopupWordSaved] = useState(false);
+  const modalFadeAnim = useRef(new Animated.Value(0)).current;
+  const modalScaleAnim = useRef(new Animated.Value(0.9)).current;
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, []);
   const [grammarTeaserSolved, setGrammarTeaserSolved] = useState(false);
   const [activeWordIndex, setActiveWordIndex] = useState(0);
+  const [letterFilter, setLetterFilter] = useState('all'); // 'all' | 'vowels' | 'consonants'
+  const [wordsSubTab, setWordsSubTab] = useState('picture'); // 'picture' | 'rhyming' | 'sight'
+  const [missingAnswers, setMissingAnswers] = useState({});
+  const [articleAnswers, setArticleAnswers] = useState({});
+  const [compAnswer, setCompAnswer] = useState(null);
 
     // Load completed topics on mount
   useEffect(() => {
@@ -205,7 +560,9 @@ const Class1EnglishScreen = ({ navigation, route }) => {
     return !completedTopics.includes(String(prevTopic.id));
   };
 
-  const alphabetData = [
+  const alphabetData = CLASS1_ALPHABET_DATA;
+  /* Legacy inline reference preserved via CLASS1_ALPHABET_DATA */
+  const _unusedLegacyRef = false && [
     { letter: 'A', phonics: 'A for Apple', emoji: '🍎', sample: 'Apple' },
     { letter: 'B', phonics: 'B for Ball', emoji: '⚽', sample: 'Ball' },
     { letter: 'C', phonics: 'C for Cat', emoji: '🐱', sample: 'Cat' },
@@ -233,6 +590,7 @@ const Class1EnglishScreen = ({ navigation, route }) => {
     { letter: 'Y', phonics: 'Y for Yacht', emoji: '⛵', sample: 'Yacht' },
     { letter: 'Z', phonics: 'Z for Zebra', emoji: '🦓', sample: 'Zebra' },
   ];
+  void _unusedLegacyRef;
 
   const wordData = [
     // Classroom & Learning Tools
@@ -389,6 +747,26 @@ const Class1EnglishScreen = ({ navigation, route }) => {
       options: ['3', '5', '7', '10'],
       correct: 1,
     },
+    {
+      question: 'Choose the correct article: "I eat ___ apple every day."',
+      options: ['a', 'an', 'the', 'none'],
+      correct: 1,
+    },
+    {
+      question: 'What is the plural (many) of "Book"?',
+      options: ['Book', 'Bookes', 'Books', 'Booking'],
+      correct: 2,
+    },
+    {
+      question: 'True or False: "Run" is an Action Word (Verb).',
+      options: ['True', 'False'],
+      correct: 0,
+    },
+    {
+      question: 'Which word rhymes with "Cat"?',
+      options: ['Dog', 'Hat', 'Sun', 'Pen'],
+      correct: 1,
+    },
   ];
 
   const alphabetColors = [
@@ -525,42 +903,163 @@ const Class1EnglishScreen = ({ navigation, route }) => {
     }
   }, [currentSentenceIndex, goToSentence, sentenceData.length]);
 
-  const handleLetterTap = (item) => {
+  const speakAlphabetItem = useCallback((item) => {
+    if (!item) return;
+    try {
+      const rich = ALPHABET_BY_LETTER[item.letter];
+      SoundHelper.stop();
+      if (SoundHelper.speakLetter) {
+        SoundHelper.speakLetter(
+          rich || { letter: item.letter, word: item.sample, hindiWord: '' },
+          SoundHelper.getVoiceLanguage ? SoundHelper.getVoiceLanguage() : 'en'
+        );
+      }
+    } catch (_) {}
+  }, []);
+
+  const openAlphabetModal = useCallback((item, index) => {
     Vibration.vibrate(8);
-    const charToAppend = isLowerCase ? item.letter.toLowerCase() : item.letter;
     setActiveAlphabetItem(item);
-    setPracticeWord((prev) => (prev || '') + charToAppend);
-    // Sound silenced per user request
-    // Keep keyboard focused so keyboard doesn't dismiss!
-    inputRef.current?.focus();
+    setSelectedAlphabetIndex(index);
+    setCanvasResetKey((k) => k + 1);
+    setPopupTypedWord('');
+    setPopupWordSaved(false);
+    setAlphabetModalVisible(true);
+    modalFadeAnim.setValue(0);
+    modalScaleAnim.setValue(0.92);
+    Animated.parallel([
+      Animated.timing(modalFadeAnim, { toValue: 1, duration: 170, useNativeDriver: true }),
+      Animated.spring(modalScaleAnim, { toValue: 1, friction: 8, tension: 95, useNativeDriver: true }),
+    ]).start();
+  }, [modalFadeAnim, modalScaleAnim]);
+
+  const closeAlphabetModal = useCallback(() => {
+    Vibration.vibrate(6);
+    Animated.parallel([
+      Animated.timing(modalFadeAnim, { toValue: 0, duration: 130, useNativeDriver: true }),
+      Animated.timing(modalScaleAnim, { toValue: 0.92, duration: 130, useNativeDriver: true }),
+    ]).start(() => {
+      setAlphabetModalVisible(false);
+    });
+  }, [modalFadeAnim, modalScaleAnim]);
+
+  const goToAdjacentAlphabet = useCallback((delta) => {
+    Vibration.vibrate(8);
+    setSelectedAlphabetIndex((prevIdx) => {
+      const nextIdx = (prevIdx + delta + CLASS1_ALPHABET_DATA.length) % CLASS1_ALPHABET_DATA.length;
+      setActiveAlphabetItem(CLASS1_ALPHABET_DATA[nextIdx]);
+      return nextIdx;
+    });
+    setCanvasResetKey((k) => k + 1);
+    setPopupTypedWord('');
+    setPopupWordSaved(false);
+  }, []);
+
+  const handleClearCanvas = useCallback(() => {
+    Vibration.vibrate(8);
+    setCanvasResetKey((k) => k + 1);
+    setPopupTypedWord('');
+  }, []);
+
+  const handlePracticeAgainCanvas = useCallback(() => {
+    Vibration.vibrate(10);
+    setCanvasResetKey((k) => k + 1);
+    setPopupTypedWord('');
+    setPopupWordSaved(false);
+  }, []);
+
+  const handleSavePracticedWord = useCallback(async (wordToSave) => {
+    const clean = String(wordToSave || '').trim();
+    if (!clean) return;
+    Vibration.vibrate(10);
+    const updated = savedWords.includes(clean) ? savedWords : [...savedWords, clean];
+    setSavedWords(updated);
+    setPopupWordSaved(true);
+    await safeStorage.setItem(SAVED_WORDS_STORAGE_KEY, updated);
+    await classProgressService.setSubjectCompleted('class1', 'english', true, {
+      wordsCount: updated.length,
+      lastWord: clean,
+    });
+  }, [savedWords]);
+
+  const handleLetterTap = (item, index) => {
+    openAlphabetModal(item, index);
   };
 
   const renderAlphabet = () => {
     const currentSpotlight = activeAlphabetItem || alphabetData[0];
+    const currentSpotlightIdx = Math.max(
+      0,
+      alphabetData.findIndex((a) => a.letter === currentSpotlight.letter)
+    );
+    const spotlightRich = ALPHABET_BY_LETTER[currentSpotlight.letter];
+
+    // Exact Nursery Alphabet card grid metrics
+    const columns = 3;
+    const gap = Math.max(8, Math.min(14, Math.round(windowWidth * 0.025)));
+    const availableGridWidth = Math.min(windowWidth, 680) - 32 - 36;
+    const cardWidth = Math.floor((availableGridWidth - gap * (columns - 1)) / columns);
+    const cardHeight = Math.floor(cardWidth * 1.15);
+    const illustrationSize = Math.max(34, Math.round(cardWidth * 0.42));
+    const speakerBtnSize = Math.max(20, Math.round(cardWidth * 0.19));
+
     return (
-      <View style={[styles.topicContainer, styles.alphabetContainer]}>
+      <View style={[styles.topicContainer, styles.alphabetContainerModern]}>
         <Text style={styles.topicTitle}>🔤 Learn Alphabets (अक्षर सीखें)</Text>
-        
-        {/* Interactive Spotlight Card */}
-        <View style={styles.alphabetSpotlightCard}>
-          <View style={styles.spotlightEmojiCircle}>
-            <Text style={styles.spotlightEmoji}>{currentSpotlight.emoji}</Text>
+        <Text style={styles.alphabetHelperSubtitle}>
+          Tap any letter card to see its word, picture & practice writing!
+        </Text>
+
+        {/* Interactive Spotlight Card (KahaniLand Home Lavender-Purple Theme) */}
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={() => openAlphabetModal(currentSpotlight, currentSpotlightIdx)}
+          style={styles.alphabetSpotlightCardModern}
+        >
+          <View style={styles.spotlightEmojiCircleModern}>
+            {currentSpotlight.letter === 'A' ? (
+              <CuteAppleIllustration size={38} />
+            ) : (
+              <Text style={styles.spotlightEmoji}>{currentSpotlight.emoji}</Text>
+            )}
           </View>
           <View style={styles.spotlightTextCol}>
-            <Text style={styles.spotlightLetterTitle}>
+            <Text style={styles.spotlightLetterTitleModern}>
               {isLowerCase ? currentSpotlight.letter.toLowerCase() : currentSpotlight.letter} • {currentSpotlight.sample}
+              {spotlightRich?.hindiWord ? ` (${spotlightRich.hindiWord})` : ''}
             </Text>
-            <Text style={styles.spotlightPhonicsSubtitle}>
-              "{currentSpotlight.phonics}"
+            <Text style={styles.spotlightPhonicsSubtitleModern}>
+              "{currentSpotlight.phonics}" • Tap to practice writing ✍️
             </Text>
           </View>
+          <View style={styles.spotlightPracticePill}>
+            <Icon name="edit" size={16} color="#FFFFFF" />
+          </View>
+        </TouchableOpacity>
 
+        {/* Vowels & Consonants Filter */}
+        <View style={styles.vowelFilterRow}>
+          {[
+            { id: 'all', label: 'All (26)' },
+            { id: 'vowels', label: 'Vowels (A E I O U)' },
+            { id: 'consonants', label: 'Consonants (21)' },
+          ].map((tab) => (
+            <TouchableOpacity
+              key={tab.id}
+              style={[styles.vowelFilterChip, letterFilter === tab.id && styles.vowelFilterChipActive]}
+              onPress={() => { Vibration.vibrate(6); setLetterFilter(tab.id); }}
+            >
+              <Text style={[styles.vowelFilterText, letterFilter === tab.id && styles.vowelFilterTextActive]} numberOfLines={1}>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </View>
 
         {/* Case Switcher: UPPERCASE vs lowercase */}
         <View style={styles.caseToggleRow}>
           <TouchableOpacity
-            style={[styles.caseToggleBtn, !isLowerCase && styles.caseToggleBtnActive]}
+            style={[styles.caseToggleBtn, !isLowerCase && styles.caseToggleBtnActiveModern]}
             onPress={() => { Vibration.vibrate(6); setIsLowerCase(false); }}
           >
             <Text style={[styles.caseToggleBtnText, !isLowerCase && styles.caseToggleBtnTextActive]}>
@@ -568,7 +1067,7 @@ const Class1EnglishScreen = ({ navigation, route }) => {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.caseToggleBtn, isLowerCase && styles.caseToggleBtnActive]}
+            style={[styles.caseToggleBtn, isLowerCase && styles.caseToggleBtnActiveModern]}
             onPress={() => { Vibration.vibrate(6); setIsLowerCase(true); }}
           >
             <Text style={[styles.caseToggleBtnText, isLowerCase && styles.caseToggleBtnTextActive]}>
@@ -577,129 +1076,32 @@ const Class1EnglishScreen = ({ navigation, route }) => {
           </TouchableOpacity>
         </View>
 
-        {/* Interactive Alphabet Grid */}
-        <View style={styles.alphabetGrid}>
-          {alphabetData.map((item, index) => {
-            const displayChar = isLowerCase ? item.letter.toLowerCase() : item.letter;
-            const isSelected = activeAlphabetItem?.letter === item.letter;
+        {/* Nursery-Reference Alphabet Cards Grid (A-Z) */}
+        <View style={[styles.nurseryGridWrap, { gap }]}>
+          {CLASS1_ALPHABET_DATA.filter((item) => {
+            if (letterFilter === 'vowels') return VOWELS_SET.has(item.letter);
+            if (letterFilter === 'consonants') return !VOWELS_SET.has(item.letter);
+            return true;
+          }).map((item) => {
+            const origIdx = CLASS1_ALPHABET_DATA.findIndex((a) => a.letter === item.letter);
             return (
-              <TouchableOpacity 
-                key={item.letter} 
-                activeOpacity={0.7}
-                onPress={() => handleLetterTap(item)}
-                style={[
-                  styles.letterBox, 
-                  styles.alphabetLetterBox,
-                  { backgroundColor: alphabetColors[index % alphabetColors.length] },
-                  isSelected && { borderColor: '#FFFFFF', borderWidth: 2.5, transform: [{ scale: 1.05 }] }
-                ]}
-              >
-                <Text style={styles.letterText}>{displayChar}</Text>
-                <Text style={styles.letterEmojiSub}>{item.emoji}</Text>
-              </TouchableOpacity>
+            <NurseryAlphabetCard
+              key={item.letter}
+              item={item}
+              index={origIdx}
+              isSelected={activeAlphabetItem?.letter === item.letter}
+              isLowerCase={isLowerCase}
+              cardWidth={cardWidth}
+              cardHeight={cardHeight}
+              illustrationSize={illustrationSize}
+              speakerBtnSize={speakerBtnSize}
+              onPress={openAlphabetModal}
+              onSpeak={speakAlphabetItem}
+            />
             );
           })}
         </View>
 
-        {/* 1-Tap Word Builder Presets */}
-        <View style={styles.presetWordRow}>
-          <Text style={styles.presetWordLabel}>💡 Tap to Build Word:</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-            {['CAT', 'DOG', 'SUN', 'STAR', 'APPLE', 'TREE', 'BOOK'].map((pw) => (
-              <TouchableOpacity
-                key={pw}
-                style={styles.presetWordChip}
-                onPress={() => {
-                  Vibration.vibrate(8);
-                  setPracticeWord(pw);
-                  inputRef.current?.focus();
-                }}
-              >
-                <Text style={styles.presetWordChipText}>+ {pw}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Practice Writing Pad */}
-        <View style={styles.practiceSection}>
-          <Text style={styles.practiceTitle}>Practice Writing (Tap letters or type on keyboard):</Text>
-
-          <View style={styles.inputContainerRow}>
-            <TextInput
-              ref={inputRef}
-              style={[styles.practiceInput, styles.alphabetInput]}
-              placeholder="Type or tap letters..."
-              placeholderTextColor="#FFB3C6"
-              value={practiceWord}
-              onChangeText={setPracticeWord}
-              textAlign="center"
-              autoCapitalize="characters"
-              blurOnSubmit={false}
-              returnKeyType="done"
-              onSubmitEditing={handleSaveWord}
-            />
-            {practiceWord.length > 0 && (
-              <TouchableOpacity
-                style={styles.backspaceIconBtn}
-                onPress={handleBackspace}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Icon name="backspace" size={20} color="#FF3366" />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          <View style={styles.practiceBtnRow}>
-            <TouchableOpacity
-              style={[styles.nextButton, !practiceWord.trim() && { opacity: 0.7 }]}
-              onPress={handleSaveWord}
-              activeOpacity={0.8}
-            >
-              <Icon name="save" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.nextButtonText}>Save Word (एक बार में सेव)</Text>
-            </TouchableOpacity>
-
-            {practiceWord.length > 0 && (
-              <TouchableOpacity
-                style={styles.clearWordBtn}
-                onPress={handleClearPracticeWord}
-              >
-                <Text style={styles.clearWordBtnText}>Clear</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {wordSavedFeedback && (
-            <View style={styles.savedFeedbackBadge}>
-              <Icon name="check-circle" size={15} color="#10B981" />
-              <Text style={styles.savedFeedbackBadgeText}>Word Saved in Storage! ✅</Text>
-            </View>
-          )}
-
-          {savedWords.length > 0 && (
-            <View style={styles.savedWordsContainer}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', width: '100%', marginBottom: 6 }}>
-                <Text style={styles.savedWordsTitle}>📝 Your Saved Words ({savedWords.length}):</Text>
-                <Text style={{ fontSize: 11, color: '#10B981', fontWeight: '700' }}>✓ Saved in Storage</Text>
-              </View>
-              <View style={styles.savedWordsList}>
-                {savedWords.map((word, index) => (
-                  <View key={index} style={styles.savedWordChip}>
-                    <Text style={styles.savedWordText}>{word}</Text>
-                    <TouchableOpacity
-                      onPress={() => handleDeleteSavedWord(word)}
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                      style={{ marginLeft: 6 }}
-                    >
-                      <Icon name="close" size={13} color="#FF6B6B" />
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-            </View>
-          )}
-        </View>
       </View>
     );
   };
@@ -708,6 +1110,100 @@ const Class1EnglishScreen = ({ navigation, route }) => {
     const activeWord = wordData[activeWordIndex] || wordData[0];
     return (
       <View style={[styles.topicContainer, styles.wordsContainer]}>
+        <View style={styles.subTabRow}>
+          {[
+            { id: 'picture', label: '🖼️ Picture Words' },
+            { id: 'rhyming', label: '🎵 Rhyming & CVC' },
+            { id: 'sight', label: '🧩 Sight & Missing' },
+          ].map((tab) => (
+            <TouchableOpacity
+              key={tab.id}
+              style={[styles.subTabPill, wordsSubTab === tab.id && styles.subTabPillActive]}
+              onPress={() => { Vibration.vibrate(6); setWordsSubTab(tab.id); }}
+            >
+              <Text style={[styles.subTabText, wordsSubTab === tab.id && styles.subTabTextActive]} numberOfLines={1} adjustsFontSizeToFit>
+                {tab.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {wordsSubTab === 'rhyming' && (
+          <View style={styles.curriculumSectionBox}>
+            <Text style={styles.topicTitle}>🎵 3-Letter CVC & Rhyming Words</Text>
+            {CVC_RHYMING_FAMILIES.map((fam) => (
+              <View key={fam.family} style={[styles.cvcFamilyCard, { borderLeftColor: fam.color }]}>
+                <View style={styles.cvcFamilyHeader}>
+                  <Text style={styles.cvcFamilyEmoji}>{fam.emoji}</Text>
+                  <Text style={[styles.cvcFamilyTitle, { color: fam.color }]}>"{fam.family}" Word Family</Text>
+                </View>
+                <View style={styles.cvcWordsRow}>
+                  {fam.words.map((w) => (
+                    <TouchableOpacity
+                      key={w}
+                      style={[styles.cvcWordChip, { borderColor: fam.color + '55' }]}
+                      onPress={() => {
+                        Vibration.vibrate(8);
+                        try { SoundHelper.speakText ? SoundHelper.speakText(w) : null; } catch (_) {}
+                      }}
+                    >
+                      <Text style={styles.cvcWordChipText}>{w}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {wordsSubTab === 'sight' && (
+          <View style={styles.curriculumSectionBox}>
+            <Text style={styles.topicTitle}>👀 Class 1 Sight Words</Text>
+            <View style={styles.sightWordsGrid}>
+              {CLASS1_SIGHT_WORDS.map((sw) => (
+                <TouchableOpacity
+                  key={sw}
+                  style={styles.sightWordChip}
+                  onPress={() => Vibration.vibrate(6)}
+                >
+                  <Text style={styles.sightWordText}>{sw}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={[styles.topicTitle, { marginTop: 14 }]}>🧩 Fill the Missing Letter</Text>
+            {MISSING_LETTER_PUZZLES.map((pz, idx) => {
+              const picked = missingAnswers[idx];
+              const isRight = picked === pz.answer;
+              return (
+                <View key={pz.full} style={styles.puzzleCard}>
+                  <View style={styles.puzzleTopRow}>
+                    <Text style={styles.puzzleEmoji}>{pz.emoji}</Text>
+                    <Text style={styles.puzzlePattern}>{isRight ? pz.full : pz.pattern}</Text>
+                  </View>
+                  <View style={styles.puzzleOptionsRow}>
+                    {pz.options.map((opt) => (
+                      <TouchableOpacity
+                        key={opt}
+                        style={[
+                          styles.puzzleOptBtn,
+                          picked === opt && (isRight ? styles.puzzleOptCorrect : styles.puzzleOptWrong),
+                        ]}
+                        onPress={() => {
+                          Vibration.vibrate(8);
+                          setMissingAnswers((prev) => ({ ...prev, [idx]: opt }));
+                        }}
+                      >
+                        <Text style={[styles.puzzleOptText, picked === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {wordsSubTab === 'picture' && (<>
         <View style={styles.interactiveInstructionBanner}>
           <Text style={styles.interactiveInstructionEmoji}>👆🔊</Text>
           <Text style={styles.interactiveInstructionText}>
@@ -761,6 +1257,7 @@ const Class1EnglishScreen = ({ navigation, route }) => {
             </TouchableOpacity>
           );
         })}
+        </>)}
       </View>
     );
   };
@@ -809,12 +1306,79 @@ const Class1EnglishScreen = ({ navigation, route }) => {
         <Icon name="edit" size={20} color="#FFFFFF" style={styles.buttonIcon} />
         <Text style={styles.practiceButtonText}>Practice Writing Sentences</Text>
       </TouchableOpacity>
+
+      {/* Articles: A, An, The */}
+      <View style={styles.articlesCard}>
+        <Text style={styles.articlesTitle}>✨ Articles: A, An, The</Text>
+        <Text style={styles.articlesSubtitle}>
+          Use "an" before vowels (a, e, i, o, u), "a" before consonants, and "the" for special unique things!
+        </Text>
+        {ARTICLE_EXERCISES.map((ex, idx) => {
+          const chosen = articleAnswers[idx];
+          const ok = chosen === ex.answer;
+          return (
+            <View key={ex.word} style={styles.articleRow}>
+              <Text style={styles.articlePrompt}>{ex.emoji} ___ {ex.word}</Text>
+              <View style={styles.articleBtnGroup}>
+                {['a', 'an', 'the'].map((art) => (
+                  <TouchableOpacity
+                    key={art}
+                    style={[
+                      styles.articleBtn,
+                      chosen === art && (ok ? styles.puzzleOptCorrect : styles.puzzleOptWrong),
+                    ]}
+                    onPress={() => {
+                      Vibration.vibrate(6);
+                      setArticleAnswers((prev) => ({ ...prev, [idx]: art }));
+                    }}
+                  >
+                    <Text style={[styles.articleBtnText, chosen === art && { color: '#FFFFFF' }]}>{art}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Picture Reading Comprehension */}
+      <View style={styles.articlesCard}>
+        <Text style={styles.articlesTitle}>📖 Picture Reading: Riya's Red Kite 🪁</Text>
+        <Text style={styles.compPassage}>
+          Riya has a bright red kite. She flies her kite in the green park on Sunday. The wind is cool and happy birds sing in the tree.
+        </Text>
+        <Text style={styles.compQuestion}>Q: What color is Riya's kite?</Text>
+        <View style={styles.articleBtnGroup}>
+          {['Blue', 'Red', 'Yellow'].map((opt) => (
+            <TouchableOpacity
+              key={opt}
+              style={[
+                styles.articleBtn,
+                { flex: 1 },
+                compAnswer === opt && (opt === 'Red' ? styles.puzzleOptCorrect : styles.puzzleOptWrong),
+              ]}
+              onPress={() => { Vibration.vibrate(8); setCompAnswer(opt); }}
+            >
+              <Text style={[styles.articleBtnText, compAnswer === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      </View>
     </View>
   );
 
   const renderGrammar = () => (
     <View style={[styles.topicContainer, styles.grammarContainer]}>
-      <Text style={styles.topicTitle}>📚 Grammar Practice</Text>
+      <Text style={styles.topicTitle}>📚 Grammar Concepts & Practice</Text>
+      <View style={styles.grammarConceptsWrap}>
+        {GRAMMAR_CONCEPT_CARDS.map((card) => (
+          <View key={card.title} style={[styles.grammarConceptCard, { borderLeftColor: card.color }]}>
+            <Text style={styles.grammarConceptTitle}>{card.emoji} {card.title}</Text>
+            <Text style={styles.grammarConceptDesc}>{card.desc}</Text>
+            <Text style={[styles.grammarConceptEx, { color: card.color }]}>Examples: {card.examples}</Text>
+          </View>
+        ))}
+      </View>
       <View style={styles.progressBar}>
         <View style={[styles.progressFill, { width: `${((currentQuestion + 1) / grammarQuestions.length) * 100}%` }]} />
       </View>
@@ -870,6 +1434,302 @@ const Class1EnglishScreen = ({ navigation, route }) => {
 
   const currentSentence = sentenceData[currentSentenceIndex] || sentenceData[0];
   const isCurrentDone = completedSentences.includes(currentSentence.id);
+
+  const renderAlphabetModal = () => {
+    const item = CLASS1_ALPHABET_DATA[selectedAlphabetIndex] || CLASS1_ALPHABET_DATA[0];
+    const themeIndex = (item.letter.charCodeAt(0) - 65) % NURSERY_PASTEL_THEMES.length;
+    const pastel = NURSERY_PASTEL_THEMES[Math.max(0, themeIndex)];
+    const rich = ALPHABET_BY_LETTER[item.letter];
+    const wordDisplay = item.sample || rich?.word || '';
+
+    const isCompactHeight = windowHeight < 660;
+    const isNarrowWidth = windowWidth < 360;
+    const safeTop = Math.max(statusBarHeight || 0, 12);
+    const safeBottom = Math.max(bottomInset || 0, 12);
+    const modalMaxHeight = Math.max(320, windowHeight - safeTop - safeBottom - 16);
+    const modalWidth = Math.min(windowWidth - (isNarrowWidth ? 16 : 28), 460);
+    const canvasHeight = isCompactHeight ? 114 : 146;
+    const illustBoxSize = isCompactHeight || isNarrowWidth ? 68 : 82;
+
+    return (
+      <Modal
+        visible={alphabetModalVisible}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={closeAlphabetModal}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={[styles.alphaModalOverlay, { paddingTop: safeTop, paddingBottom: safeBottom }]}
+        >
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={closeAlphabetModal} />
+          <Animated.View
+            style={[
+              styles.alphaModalCard,
+              {
+                width: modalWidth,
+                maxHeight: modalMaxHeight,
+                opacity: modalFadeAnim,
+                transform: [{ scale: modalScaleAnim }],
+              },
+            ]}
+          >
+            {/* Top Banner Header */}
+            <LinearGradient
+              colors={['#7C3AED', '#5B21B6']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.alphaModalHeader}
+            >
+              <View style={styles.alphaModalHeaderLeft}>
+                <View style={styles.alphaModalLetterBadge}>
+                  <Text style={styles.alphaModalLetterBadgeText}>
+                    {item.letter} {item.letter.toLowerCase()}
+                  </Text>
+                </View>
+                <View style={styles.alphaModalHeaderTextWrap}>
+                  <Text style={styles.alphaModalHeaderTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                    {item.phonics}
+                  </Text>
+                  {rich?.hindiWord ? (
+                    <Text style={styles.alphaModalHeaderSub} numberOfLines={1}>
+                      {rich.hindiWord} • {selectedAlphabetIndex + 1} of {CLASS1_ALPHABET_DATA.length}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+
+              <View style={styles.alphaModalHeaderActions}>
+                <TouchableOpacity
+                  style={styles.alphaModalIconBtn}
+                  onPress={() => speakAlphabetItem(item)}
+                  accessibilityLabel={`Listen ${item.phonics}`}
+                >
+                  <Icon name="volume-up" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.alphaModalIconBtn}
+                  onPress={closeAlphabetModal}
+                  accessibilityLabel="Close alphabet popup"
+                >
+                  <Icon name="close" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+            </LinearGradient>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={[styles.alphaModalBody, isCompactHeight && { padding: 12, gap: 9 }]}
+              bounces={false}
+            >
+              {/* Word & Illustration Showcase */}
+              <LinearGradient
+                colors={pastel.gradient}
+                style={[styles.alphaModalShowcase, { borderColor: pastel.border }, isCompactHeight && { padding: 10, gap: 10 }]}
+              >
+                <View style={[styles.alphaModalIllustBox, { width: illustBoxSize, height: illustBoxSize }]}>
+                  {item.letter === 'A' ? (
+                    <CuteAppleIllustration size={Math.round(illustBoxSize * 0.82)} />
+                  ) : (
+                    <Text style={[styles.alphaModalEmoji, isCompactHeight && { fontSize: 44 }]}>{item.emoji}</Text>
+                  )}
+                </View>
+                <View style={styles.alphaModalWordCol}>
+                  <Text style={[styles.alphaModalBigLetter, { color: pastel.accent }]}>
+                    {item.letter} <Text style={styles.alphaModalForText}>for</Text>
+                  </Text>
+                  <Text style={[styles.alphaModalWordTitle, isNarrowWidth && { fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit>
+                    <Text style={{ color: pastel.accent }}>{wordDisplay.slice(0, 1)}</Text>
+                    <Text style={{ color: '#1E293B' }}>{wordDisplay.slice(1)}</Text>
+                  </Text>
+                  {rich?.sentence ? (
+                    <Text style={styles.alphaModalSentence} numberOfLines={2}>
+                      {rich.sentence}
+                    </Text>
+                  ) : null}
+                </View>
+              </LinearGradient>
+
+              {/* Practice Mode Switcher: Draw vs Type with Keyboard */}
+              <View style={styles.alphaModeSwitchRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.alphaModeSwitchBtn,
+                    popupPracticeMode === 'draw' && styles.alphaModeSwitchBtnActive,
+                  ]}
+                  onPress={() => { Vibration.vibrate(6); setPopupPracticeMode('draw'); }}
+                  activeOpacity={0.85}
+                >
+                  <Text
+                    style={[
+                      styles.alphaModeSwitchText,
+                      popupPracticeMode === 'draw' && styles.alphaModeSwitchTextActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    ✍️ Trace & Draw
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[
+                    styles.alphaModeSwitchBtn,
+                    popupPracticeMode === 'type' && styles.alphaModeSwitchBtnActive,
+                  ]}
+                  onPress={() => { Vibration.vibrate(6); setPopupPracticeMode('type'); }}
+                  activeOpacity={0.85}
+                >
+                  <Text
+                    style={[
+                      styles.alphaModeSwitchText,
+                      popupPracticeMode === 'type' && styles.alphaModeSwitchTextActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    ⌨️ Type with Keyboard
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Child-Friendly Instructions */}
+              <View style={styles.alphaInstructionPill}>
+                <Text style={styles.alphaInstructionText}>
+                  {popupPracticeMode === 'draw'
+                    ? `✏️ Trace or write "${wordDisplay}" in the box below!`
+                    : `⌨️ Type "${wordDisplay}" using your keyboard!`}
+                </Text>
+              </View>
+
+              {popupPracticeMode === 'draw' ? (
+                <AlphabetWordCanvas
+                  word={wordDisplay}
+                  accentColor={pastel.accent}
+                  resetKey={canvasResetKey}
+                  canvasHeight={canvasHeight}
+                />
+              ) : (
+                <View style={styles.alphaTypeBox}>
+                  <View style={[styles.alphaTypeInputWrap, { borderColor: `${pastel.accent}66` }]}>
+                    <TextInput
+                      style={styles.alphaTypeInput}
+                      value={popupTypedWord}
+                      onChangeText={(txt) => {
+                        setPopupTypedWord(txt);
+                        if (popupWordSaved) setPopupWordSaved(false);
+                      }}
+                      placeholder={`Type ${wordDisplay}...`}
+                      placeholderTextColor="#94A3B8"
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                      returnKeyType="done"
+                      textAlign="center"
+                      onSubmitEditing={() =>
+                        handleSavePracticedWord((popupTypedWord.trim() || wordDisplay).toUpperCase())
+                      }
+                    />
+                    {popupTypedWord.length > 0 && (
+                      <TouchableOpacity
+                        onPress={() => setPopupTypedWord('')}
+                        style={styles.alphaTypeClearIcon}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Icon name="close" size={18} color="#64748B" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  {popupTypedWord.trim().length > 0 && (
+                    <View
+                      style={[
+                        styles.alphaTypeMatchPill,
+                        popupTypedWord.trim().toLowerCase() === wordDisplay.toLowerCase()
+                          ? styles.alphaTypeMatchSuccess
+                          : styles.alphaTypeMatchHint,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.alphaTypeMatchText,
+                          popupTypedWord.trim().toLowerCase() === wordDisplay.toLowerCase()
+                            ? { color: '#15803D' }
+                            : { color: '#5B21B6' },
+                        ]}
+                      >
+                        {popupTypedWord.trim().toLowerCase() === wordDisplay.toLowerCase()
+                          ? `🌟 Perfect! You typed "${wordDisplay}"!`
+                          : `💡 Keep typing: "${wordDisplay}"`}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {/* Canvas Action Controls: Clear, Practice Again, Save */}
+              <View style={styles.alphaCanvasBtnRow}>
+                <TouchableOpacity style={styles.alphaCanvasSecondaryBtn} onPress={handleClearCanvas}>
+                  <Icon name="backspace" size={16} color="#DC2626" />
+                  <Text style={[styles.alphaCanvasBtnText, { color: '#DC2626' }]} numberOfLines={1} adjustsFontSizeToFit>
+                    Clear
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.alphaCanvasAgainBtn} onPress={handlePracticeAgainCanvas}>
+                  <Icon name="refresh" size={16} color="#7C3AED" />
+                  <Text style={[styles.alphaCanvasBtnText, { color: '#7C3AED' }]} numberOfLines={1} adjustsFontSizeToFit>
+                    Practice Again
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.alphaCanvasSaveBtn, popupWordSaved && { backgroundColor: '#059669' }]}
+                  onPress={() =>
+                    handleSavePracticedWord(
+                      (popupPracticeMode === 'type' && popupTypedWord.trim()
+                        ? popupTypedWord.trim()
+                        : wordDisplay
+                      ).toUpperCase()
+                    )
+                  }
+                >
+                  <Icon name={popupWordSaved ? 'check-circle' : 'star'} size={16} color="#FFFFFF" />
+                  <Text style={[styles.alphaCanvasBtnText, { color: '#FFFFFF' }]} numberOfLines={1} adjustsFontSizeToFit>
+                    {popupWordSaved ? 'Saved!' : 'Save'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+
+            {/* Previous & Next Letter Navigation */}
+            <View style={styles.alphaModalNavFooter}>
+              <TouchableOpacity
+                style={styles.alphaNavBtn}
+                onPress={() => goToAdjacentAlphabet(-1)}
+                activeOpacity={0.85}
+              >
+                <Icon name="chevron-left" size={20} color="#5B21B6" />
+                <Text style={styles.alphaNavBtnText} numberOfLines={1}>Previous</Text>
+              </TouchableOpacity>
+
+              <View style={styles.alphaNavCounterPill}>
+                <Text style={styles.alphaNavCounterText} numberOfLines={1}>
+                  {item.letter} • {selectedAlphabetIndex + 1}/26
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.alphaNavBtn, styles.alphaNavBtnPrimary]}
+                onPress={() => goToAdjacentAlphabet(1)}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.alphaNavBtnPrimaryText} numberOfLines={1}>Next</Text>
+                <Icon name="chevron-right" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </Modal>
+    );
+  };
 
   const renderPracticeModal = () => (
     <Modal
@@ -1376,7 +2236,7 @@ const Class1EnglishScreen = ({ navigation, route }) => {
             accentColor={topics.find((t) => t.id === selectedTopic)?.color || '#FF69B4'}
             canUnlock={
               completedTopics.includes(String(selectedTopic)) ||
-              (selectedTopic === 'alphabet' ? (practiceWord.length > 0 || (savedWords && savedWords.length > 0)) :
+              (selectedTopic === 'alphabet' ? (activeAlphabetItem !== null || (savedWords && savedWords.length > 0)) :
                selectedTopic === 'words' ? (savedWords && savedWords.length >= 2) :
                selectedTopic === 'sentences' ? (completedSentences && completedSentences.length >= 3) :
                selectedTopic === 'grammar' ? (currentQuestion >= 3) : true)
@@ -1413,6 +2273,7 @@ const Class1EnglishScreen = ({ navigation, route }) => {
         )}
       </ScrollView>
       {renderPracticeModal()}
+      {renderAlphabetModal()}
     </View>
   );
 };
@@ -2827,6 +3688,740 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: 95,
     backgroundColor: 'rgba(255, 255, 255, 0.42)',
+  },
+  // Modern Class 1 Alphabet Container & Nursery-Matching Card Styles
+  alphabetContainerModern: {
+    backgroundColor: '#F5F3FF',
+    borderColor: '#DDD6FE',
+  },
+  alphabetHelperSubtitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#5B21B6',
+    textAlign: 'center',
+    marginTop: -8,
+    marginBottom: 14,
+  },
+  alphabetSpotlightCardModern: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 12,
+    marginBottom: 14,
+    borderWidth: 1.5,
+    borderColor: '#DDD6FE',
+    shadowColor: '#7C3AED',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
+    gap: 12,
+  },
+  spotlightEmojiCircleModern: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#F3E8FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spotlightLetterTitleModern: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#1E1B4B',
+  },
+  spotlightPhonicsSubtitleModern: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#6D28D9',
+    marginTop: 2,
+  },
+  spotlightPracticePill: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#7C3AED',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  caseToggleBtnActiveModern: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#7C3AED',
+  },
+  nurseryGridWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    marginBottom: 18,
+  },
+  nurseryCardAnimWrapper: {
+    borderRadius: 18,
+  },
+  nurseryCardOuter: {
+    flex: 1,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#6D28D9',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  nurseryCardFace: {
+    flex: 1,
+    borderRadius: 18,
+    overflow: 'hidden',
+    justifyContent: 'space-between',
+    paddingTop: 5,
+    paddingBottom: 6,
+    paddingHorizontal: 6,
+  },
+  nurseryCardTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 22,
+  },
+  nurseryLetterText: {
+    fontWeight: '900',
+    letterSpacing: -0.5,
+  },
+  nurserySpeakerBadge: {
+    backgroundColor: '#2563EB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#1D4ED8',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.25,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  nurseryCenterShowcase: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nurseryCardBottomPanel: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  nurseryWordText: {
+    color: '#1E293B',
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  nurseryHindiText: {
+    color: '#475569',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 1,
+  },
+  // Alphabet Learning & Writing Popup Styles
+  alphaModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.62)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  alphaModalCard: {
+    width: '100%',
+    maxWidth: 460,
+    maxHeight: '90%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 26,
+    overflow: 'hidden',
+    shadowColor: '#1E1B4B',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.28,
+    shadowRadius: 20,
+    elevation: 12,
+  },
+  alphaModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  alphaModalHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+    minWidth: 0,
+    paddingRight: 8,
+  },
+  alphaModalHeaderTextWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  alphaModalLetterBadge: {
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  alphaModalLetterBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  alphaModalHeaderTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  alphaModalHeaderSub: {
+    color: '#EDE9FE',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  alphaModalHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  alphaModalIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alphaModalBody: {
+    padding: 16,
+    gap: 12,
+  },
+  alphaModalShowcase: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1.5,
+    gap: 14,
+  },
+  alphaModalIllustBox: {
+    width: 82,
+    height: 82,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  alphaModalEmoji: {
+    fontSize: 54,
+    textAlign: 'center',
+  },
+  alphaModalWordCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  alphaModalBigLetter: {
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  alphaModalForText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  alphaModalWordTitle: {
+    fontSize: 26,
+    fontWeight: '900',
+    marginTop: 2,
+  },
+  alphaModalSentence: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  alphaInstructionPill: {
+    backgroundColor: '#F5F3FF',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  alphaInstructionText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#5B21B6',
+    textAlign: 'center',
+  },
+  writingCanvasBox: {
+    height: 150,
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    borderWidth: 2,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  writingGuideLines: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'space-evenly',
+    paddingVertical: 22,
+  },
+  guideLine: {
+    height: 1,
+    width: '100%',
+  },
+  alphaGuideLineRed: {
+    backgroundColor: 'rgba(244, 63, 94, 0.28)',
+  },
+  alphaGuideLineBlue: {
+    backgroundColor: 'rgba(59, 130, 246, 0.28)',
+  },
+  writingGuideWordWrap: {
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  writingGuideWordText: {
+    fontSize: 54,
+    fontWeight: '800',
+    color: 'rgba(148, 163, 184, 0.34)',
+    letterSpacing: 3,
+    textAlign: 'center',
+  },
+  writingHintPill: {
+    position: 'absolute',
+    bottom: 8,
+    backgroundColor: 'rgba(245, 243, 255, 0.92)',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  writingHintText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#6D28D9',
+  },
+  alphaCanvasBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  alphaCanvasSecondaryBtn: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+  },
+  alphaCanvasAgainBtn: {
+    flex: 1.25,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: '#F5F3FF',
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+  },
+  alphaCanvasSaveBtn: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: '#7C3AED',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+  },
+  alphaCanvasBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  alphaModalNavFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#F8FAFC',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  alphaNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 14,
+    backgroundColor: '#EDE9FE',
+  },
+  alphaNavBtnText: {
+    color: '#5B21B6',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  alphaNavBtnPrimary: {
+    backgroundColor: '#7C3AED',
+  },
+  alphaNavBtnPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  alphaNavCounterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  alphaNavCounterText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#475569',
+  },
+  alphaModeSwitchRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  alphaModeSwitchBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alphaModeSwitchBtnActive: {
+    backgroundColor: '#7C3AED',
+    borderColor: '#7C3AED',
+  },
+  alphaModeSwitchText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#475569',
+  },
+  alphaModeSwitchTextActive: {
+    color: '#FFFFFF',
+  },
+  alphaTypeBox: {
+    gap: 8,
+  },
+  alphaTypeInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 2,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    minHeight: 56,
+  },
+  alphaTypeInput: {
+    flex: 1,
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#1E1B4B',
+    paddingVertical: 10,
+  },
+  alphaTypeClearIcon: {
+    padding: 6,
+  },
+  alphaTypeMatchPill: {
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  alphaTypeMatchSuccess: {
+    backgroundColor: '#DCFCE7',
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+  },
+  alphaTypeMatchHint: {
+    backgroundColor: '#F5F3FF',
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  alphaTypeMatchText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  vowelFilterRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 10,
+  },
+  vowelFilterChip: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    alignItems: 'center',
+  },
+  vowelFilterChipActive: {
+    backgroundColor: '#5B21B6',
+    borderColor: '#5B21B6',
+  },
+  vowelFilterText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#5B21B6',
+  },
+  vowelFilterTextActive: {
+    color: '#FFFFFF',
+  },
+  subTabRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 14,
+  },
+  subTabPill: {
+    flex: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    alignItems: 'center',
+  },
+  subTabPillActive: {
+    backgroundColor: '#0284C7',
+    borderColor: '#0284C7',
+  },
+  subTabText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#0369A1',
+  },
+  subTabTextActive: {
+    color: '#FFFFFF',
+  },
+  curriculumSectionBox: {
+    gap: 10,
+  },
+  cvcFamilyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 12,
+    borderLeftWidth: 5,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  cvcFamilyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  cvcFamilyEmoji: {
+    fontSize: 22,
+  },
+  cvcFamilyTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  cvcWordsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  cvcWordChip: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  cvcWordChipText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  sightWordsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+  },
+  sightWordChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#7DD3FC',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  sightWordText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0369A1',
+  },
+  puzzleCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  puzzleTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  puzzleEmoji: {
+    fontSize: 26,
+  },
+  puzzlePattern: {
+    fontSize: 19,
+    fontWeight: '900',
+    letterSpacing: 2,
+    color: '#1E293B',
+  },
+  puzzleOptionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  puzzleOptBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  puzzleOptCorrect: {
+    backgroundColor: '#10B981',
+  },
+  puzzleOptWrong: {
+    backgroundColor: '#EF4444',
+  },
+  puzzleOptText: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#334155',
+  },
+  articlesCard: {
+    marginTop: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    gap: 8,
+  },
+  articlesTitle: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0369A1',
+  },
+  articlesSubtitle: {
+    fontSize: 12.5,
+    color: '#475569',
+    lineHeight: 17,
+  },
+  articleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  articlePrompt: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  articleBtnGroup: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  articleBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  articleBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  compPassage: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: '#1E293B',
+    backgroundColor: '#F0F9FF',
+    padding: 10,
+    borderRadius: 12,
+  },
+  compQuestion: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  grammarConceptsWrap: {
+    gap: 8,
+    marginBottom: 14,
+  },
+  grammarConceptCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    padding: 12,
+    borderLeftWidth: 5,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  grammarConceptTitle: {
+    fontSize: 15,
+    fontWeight: '900',
+    color: '#1E1B4B',
+  },
+  grammarConceptDesc: {
+    fontSize: 12.5,
+    color: '#475569',
+    marginTop: 2,
+  },
+  grammarConceptEx: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    marginTop: 4,
   },
 });
 

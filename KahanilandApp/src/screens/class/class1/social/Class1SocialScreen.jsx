@@ -24,6 +24,39 @@ import { useScreenInsets } from '../../../../hooks/useScreenInsets';
 import { moderateScale } from '../../../../utils/responsive';
 
 
+const MYSELF_POINTS = [
+  '🌟 My Name, Age & Class (Class 1)',
+  '🏫 My School Name & Favourite Subject',
+  '🍎 My Favourite Fruit, Game & Best Friend',
+];
+
+const TRANSPORT_MODES = [
+  { mode: 'Land Transport', examples: 'Bus 🚌 • Car 🚗 • Train 🚆 • Bicycle 🚲', color: '#0EA5E9' },
+  { mode: 'Water Transport', examples: 'Boat ⛵ • Ship 🚢', color: '#14B8A6' },
+  { mode: 'Air Transport', examples: 'Aeroplane ✈️ • Helicopter 🚁', color: '#8B5CF6' },
+];
+
+const SAFETY_RULES = [
+  '🔴 Red Light = STOP • 🟡 Yellow = WAIT • 🟢 Green = GO',
+  '🚶 Always cross the road at the Zebra Crossing with an adult.',
+  '⚡ Never touch electric switches or sharp scissors alone.',
+];
+
+const CLOTHES_SEASONS = [
+  '☀️ Summer: Light cotton clothes keep us cool.',
+  '❄️ Winter: Woollen sweaters and caps keep us warm.',
+  '🌧️ Rainy: Raincoats and umbrellas keep us dry.',
+];
+
+const SOCIAL_TOPIC_QUIZ = {
+  family: { q: 'Who tells us bedtime stories and loves us?', opts: ['Grandparents 👴👵', 'Strangers'], ans: 'Grandparents 👴👵' },
+  home_rooms: { q: 'Where do we cook warm and healthy food?', opts: ['Kitchen 🍳', 'Bedroom 🛏️'], ans: 'Kitchen 🍳' },
+  habits: { q: 'What does the GREEN traffic light mean?', opts: ['Stop 🔴', 'Go 🟢', 'Wait 🟡'], ans: 'Go 🟢' },
+  school: { q: 'Where do we read story books quietly at school?', opts: ['Library 📚', 'Playground ⚽'], ans: 'Library 📚' },
+  community: { q: 'Who grows grains, fruits, and vegetables for us?', opts: ['Farmer 🧑‍🌾', 'Pilot ✈️'], ans: 'Farmer 🧑‍🌾' },
+  festivals: { q: 'Which festival is known as the Festival of Lights?', opts: ['Holi 🎨', 'Diwali 🪔'], ans: 'Diwali 🪔' },
+};
+
 const DEFAULT_TOPICS = [
   {
     id: 'family',
@@ -199,6 +232,7 @@ const SectionBannerHeader = ({ emoji, lessonTag, title, subtitle, gradientColors
 const Class1SocialScreen = ({ navigation, route }) => {
   const { statusBarHeight, headerMinHeight, headerPaddingTop, headerPaddingBottom } = useScreenInsets();
   const [selectedTopic, setSelectedTopic] = useState(route?.params?.topicId || null);
+  const [socQuizAns, setSocQuizAns] = useState({});
   const [expandedItem, setExpandedItem] = useState(null);
   const [completedTopics, setCompletedTopics] = useState([]);
   const [exploredItems, setExploredItems] = useState({});
@@ -588,6 +622,63 @@ const Class1SocialScreen = ({ navigation, route }) => {
         showsVerticalScrollIndicator={false}
       >
         {renderTopic(selectedTopic)}
+
+        {selectedTopic === 'family' && (
+          <View style={styles.evsExtraCard}>
+            <Text style={styles.evsExtraTitle}>🧒 Myself (About Me)</Text>
+            {MYSELF_POINTS.map((pt) => (
+              <Text key={pt} style={styles.evsBulletText}>{pt}</Text>
+            ))}
+          </View>
+        )}
+
+        {selectedTopic === 'habits' && (
+          <View style={styles.evsExtraCard}>
+            <Text style={styles.evsExtraTitle}>🚦 Safety Rules & Clothes by Season</Text>
+            {SAFETY_RULES.map((sr) => (
+              <Text key={sr} style={styles.evsBulletText}>{sr}</Text>
+            ))}
+            <Text style={[styles.evsExtraTitle, { marginTop: 8 }]}>👕 Clothes We Wear</Text>
+            {CLOTHES_SEASONS.map((cl) => (
+              <Text key={cl} style={styles.evsBulletText}>{cl}</Text>
+            ))}
+          </View>
+        )}
+
+        {selectedTopic === 'community' && (
+          <View style={styles.evsExtraCard}>
+            <Text style={styles.evsExtraTitle}>🚌 Means of Transport</Text>
+            {TRANSPORT_MODES.map((tr) => (
+              <View key={tr.mode} style={[styles.evsTransportRow, { borderLeftColor: tr.color }]}>
+                <Text style={[styles.evsTransportTitle, { color: tr.color }]}>{tr.mode}</Text>
+                <Text style={styles.evsBulletText}>{tr.examples}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {SOCIAL_TOPIC_QUIZ[selectedTopic] && (() => {
+          const qz = SOCIAL_TOPIC_QUIZ[selectedTopic];
+          const picked = socQuizAns[selectedTopic];
+          const ok = picked === qz.ans;
+          return (
+            <View style={styles.evsExtraCard}>
+              <Text style={styles.evsExtraTitle}>🧠 Quick EVS Check</Text>
+              <Text style={styles.evsQuizQ}>{qz.q}</Text>
+              <View style={styles.evsQuizOpts}>
+                {qz.opts.map((opt) => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[styles.evsQuizBtn, picked === opt && { backgroundColor: ok ? '#10B981' : '#EF4444' }]}
+                    onPress={() => { Vibration.vibrate(8); setSocQuizAns((prev) => ({ ...prev, [selectedTopic]: opt })); }}
+                  >
+                    <Text style={[styles.evsQuizBtnText, picked === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          );
+        })()}
 
         <TopicUnlockBar
           classKey="class1"
@@ -1324,6 +1415,63 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: 95,
     backgroundColor: 'rgba(255, 255, 255, 0.42)',
+  },
+  evsExtraCard: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#FED7AA',
+    gap: 6,
+  },
+  evsExtraTitle: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    color: '#9A3412',
+  },
+  evsBulletText: {
+    fontSize: 13,
+    color: '#334155',
+    lineHeight: 19,
+    fontWeight: '600',
+  },
+  evsTransportRow: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 10,
+    borderLeftWidth: 4,
+    marginTop: 4,
+  },
+  evsTransportTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  evsQuizQ: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  evsQuizOpts: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  evsQuizBtn: {
+    flex: 1,
+    minWidth: 110,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  evsQuizBtnText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#334155',
   },
 });
 

@@ -6,7 +6,7 @@ const SUBJECTS = [
   {
     id: 1,
     name: 'English',
-    tagline: 'ABC Words & Phonics!',
+    tagline: 'ABC, Phonics & Grammar!',
     artType: 'abc',
     cardGradient: ['#FFF5F8', '#FFEAF1'],
     screen: 'Class1English',
@@ -16,7 +16,7 @@ const SUBJECTS = [
   {
     id: 2,
     name: 'Maths',
-    tagline: '1 2 3 Number Fun!',
+    tagline: '1–100, Place Value & Sums!',
     artType: 'math_equation',
     mathLeft: '1',
     mathOp: '+',
@@ -50,7 +50,7 @@ const SUBJECTS = [
   {
     id: 5,
     name: 'Hindi',
-    tagline: 'स्वर, व्यंजन व शब्द ज्ञान!',
+    tagline: 'स्वर, व्यंजन, मात्रा व शब्द!',
     artType: 'hindi',
     cardGradient: ['#F5F3FF', '#EDE9FE'],
     screen: 'Class1Hindi',

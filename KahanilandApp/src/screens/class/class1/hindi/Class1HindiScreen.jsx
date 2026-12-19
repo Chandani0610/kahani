@@ -25,6 +25,49 @@ import { useScreenInsets } from '../../../../hooks/useScreenInsets';
 import { moderateScale } from '../../../../utils/responsive';
 
 
+const HINDI_MATRAS = [
+  { matra: 'ा', name: 'आ की मात्रा', example: 'आम 🥭', color: '#EF4444' },
+  { matra: 'ि', name: 'इ की मात्रा', example: 'किताब 📖', color: '#F59E0B' },
+  { matra: 'ी', name: 'ई की मात्रा', example: 'मछली 🐟', color: '#10B981' },
+  { matra: 'ु', name: 'उ की मात्रा', example: 'गुलाब 🌹', color: '#0EA5E9' },
+  { matra: 'ू', name: 'ऊ की मात्रा', example: 'फूल 🌸', color: '#8B5CF6' },
+  { matra: 'े', name: 'ए की मात्रा', example: 'सेब 🍎', color: '#EC4899' },
+  { matra: 'ै', name: 'ऐ की मात्रा', example: 'थैला 👜', color: '#14B8A6' },
+  { matra: 'ो', name: 'ओ की मात्रा', example: 'मोर 🦚', color: '#6366F1' },
+  { matra: 'ौ', name: 'औ की मात्रा', example: 'पौधा 🌱', color: '#D97706' },
+];
+
+const AKSHAR_WORD_GROUPS = [
+  { title: 'दो अक्षर वाले शब्द', words: ['घर', 'नल', 'बस', 'फल', 'जग', 'रथ'], color: '#0EA5E9' },
+  { title: 'तीन अक्षर वाले शब्द', words: ['कमल', 'मटर', 'कलम', 'सड़क', 'नमक', 'शहद'], color: '#10B981' },
+  { title: 'चार अक्षर वाले शब्द', words: ['अजगर', 'बरगद', 'थर्मस', 'कटहल', 'उपवन', 'अदरक'], color: '#8B5CF6' },
+];
+
+const VILOM_WORDS = [
+  { a: 'दिन', b: 'रात', emoji: '☀️🌙' },
+  { a: 'बड़ा', b: 'छोटा', emoji: '🐘🐭' },
+  { a: 'हँसना', b: 'रोना', emoji: '😊😢' },
+  { a: 'ऊपर', b: 'नीचे', emoji: '⬆️⬇️' },
+];
+
+const SAMANARTHI_WORDS = [
+  { a: 'सूर्य', b: 'सूरज', emoji: '☀️' },
+  { a: 'जल', b: 'पानी', emoji: '💧' },
+  { a: 'फूल', b: 'पुष्प', emoji: '🌸' },
+  { a: 'घर', b: 'गृह', emoji: '🏠' },
+];
+
+const HINDI_FILL_PUZZLES = [
+  { prompt: '🍎 अ _ र', answer: 'ना', options: ['ना', 'म', 'ल'], full: 'अनार' },
+  { prompt: '🪷 क _ ल', answer: 'म', options: ['म', 'र', 'ज'], full: 'कमल' },
+  { prompt: '🥭 आ _', answer: 'म', options: ['म', 'ल', 'न'], full: 'आम' },
+];
+
+const HINDI_11_TO_20 = [
+  '११ ग्यारह', '१२ बारह', '१३ तेरह', '१४ चौदह', '१५ पंद्रह',
+  '१६ सोलह', '१७ सत्रह', '१८ अठारह', '१९ उन्नीस', '२० बीस',
+];
+
 const Class1HindiScreen = ({ navigation, route }) => {
   const { statusBarHeight, headerMinHeight, headerPaddingTop, headerPaddingBottom } = useScreenInsets();
   const [selectedTopic, setSelectedTopic] = useState(route?.params?.topicId || null);
@@ -46,6 +89,10 @@ const Class1HindiScreen = ({ navigation, route }) => {
   const [typedLetter, setTypedLetter] = useState('');
   const [completedLetters, setCompletedLetters] = useState([]);
   const [showAnswer, setShowAnswer] = useState(false);
+  const [varnamalaFilter, setVarnamalaFilter] = useState('all'); // 'all' | 'swar' | 'vyanjan'
+  const [selectedMatraIdx, setSelectedMatraIdx] = useState(0);
+  const [hindiFillAns, setHindiFillAns] = useState({});
+  const [storyQuizAns, setStoryQuizAns] = useState(null);
 
   // Load completed topics on mount
   useEffect(() => {
@@ -544,10 +591,34 @@ const Class1HindiScreen = ({ navigation, route }) => {
               </TouchableOpacity>
             </View>
 
+            {/* स्वर / व्यंजन Filter */}
+            <View style={styles.hindiFilterRow}>
+              {[
+                { id: 'all', label: 'सभी अक्षर' },
+                { id: 'swar', label: 'स्वर (अ–औ)' },
+                { id: 'vyanjan', label: 'व्यंजन (क–ह)' },
+              ].map((tab) => (
+                <TouchableOpacity
+                  key={tab.id}
+                  style={[styles.hindiFilterChip, varnamalaFilter === tab.id && styles.hindiFilterChipActive]}
+                  onPress={() => { Vibration.vibrate(6); setVarnamalaFilter(tab.id); }}
+                >
+                  <Text style={[styles.hindiFilterText, varnamalaFilter === tab.id && styles.hindiFilterTextActive]}>
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             {/* All letters grid */}
             <Text style={styles.subSectionTitle}>सभी अक्षर (टैप करके सीखो):</Text>
             <View style={styles.varnamalaGrid}>
-              {varnamala.map((item, index) => {
+              {varnamala.filter((_, idx) => {
+                if (varnamalaFilter === 'swar') return idx < 10;
+                if (varnamalaFilter === 'vyanjan') return idx >= 10;
+                return true;
+              }).map((item) => {
+                const index = varnamala.findIndex((v) => v.hindi === item.hindi);
                 const isDone = completedLetters.includes(index);
                 const isCurrent = index === currentLetterIndex;
                 return (
@@ -576,6 +647,44 @@ const Class1HindiScreen = ({ navigation, route }) => {
                   </TouchableOpacity>
                 );
               })}
+            </View>
+
+            {/* मात्राएँ अभ्यास */}
+            <View style={styles.hindiExtraCard}>
+              <Text style={styles.hindiExtraTitle}>✨ मात्राएँ सीखो (Matras)</Text>
+              <View style={styles.matraGrid}>
+                {HINDI_MATRAS.map((m, idx) => (
+                  <TouchableOpacity
+                    key={m.name}
+                    style={[
+                      styles.matraChip,
+                      { borderColor: m.color },
+                      selectedMatraIdx === idx && { backgroundColor: m.color },
+                    ]}
+                    onPress={() => { Vibration.vibrate(6); setSelectedMatraIdx(idx); }}
+                  >
+                    <Text style={[styles.matraSym, { color: selectedMatraIdx === idx ? '#FFFFFF' : m.color }]}>
+                      {m.matra}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.matraInfoPill}>
+                <Text style={styles.matraInfoText}>
+                  {HINDI_MATRAS[selectedMatraIdx].name} • उदाहरण: {HINDI_MATRAS[selectedMatraIdx].example}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.hindiExtraCard}>
+              <Text style={styles.hindiExtraTitle}>🔢 ११ से २० तक हिंदी गिनती</Text>
+              <View style={styles.matraGrid}>
+                {HINDI_11_TO_20.map((item) => (
+                  <View key={item} style={styles.aksharWordPill}>
+                    <Text style={styles.aksharWordText}>{item}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
           </View>
         )}
@@ -609,6 +718,65 @@ const Class1HindiScreen = ({ navigation, route }) => {
                 </TouchableOpacity>
               ))}
             </View>
+
+            {/* दो, तीन व चार अक्षर वाले शब्द */}
+            {AKSHAR_WORD_GROUPS.map((grp) => (
+              <View key={grp.title} style={[styles.hindiExtraCard, { borderLeftWidth: 5, borderLeftColor: grp.color }]}>
+                <Text style={[styles.hindiExtraTitle, { color: grp.color }]}>🔤 {grp.title}</Text>
+                <View style={styles.matraGrid}>
+                  {grp.words.map((w) => (
+                    <View key={w} style={[styles.aksharWordPill, { borderColor: grp.color + '55' }]}>
+                      <Text style={styles.aksharWordText}>{w}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+
+            {/* खाली स्थान भरो */}
+            <View style={styles.hindiExtraCard}>
+              <Text style={styles.hindiExtraTitle}>🧩 खाली स्थान भरो (शब्द बनाओ)</Text>
+              {HINDI_FILL_PUZZLES.map((pz, idx) => {
+                const chosen = hindiFillAns[idx];
+                const ok = chosen === pz.answer;
+                return (
+                  <View key={pz.full} style={styles.hindiPuzzleRow}>
+                    <Text style={styles.hindiPuzzlePrompt}>{ok ? pz.full : pz.prompt}</Text>
+                    <View style={styles.hindiPuzzleOpts}>
+                      {pz.options.map((opt) => (
+                        <TouchableOpacity
+                          key={opt}
+                          style={[styles.hindiPuzzleBtn, chosen === opt && { backgroundColor: ok ? '#10B981' : '#EF4444' }]}
+                          onPress={() => { Vibration.vibrate(6); setHindiFillAns((prev) => ({ ...prev, [idx]: opt })); }}
+                        >
+                          <Text style={[styles.hindiPuzzleBtnText, chosen === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+
+            {/* विलोम व समानार्थी शब्द */}
+            <View style={styles.hindiExtraCard}>
+              <Text style={styles.hindiExtraTitle}>🔄 विलोम शब्द (उल्टे अर्थ)</Text>
+              <View style={styles.vilomGrid}>
+                {VILOM_WORDS.map((v) => (
+                  <View key={v.a} style={styles.vilomChip}>
+                    <Text style={styles.vilomText}>{v.emoji} {v.a} ↔ {v.b}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={[styles.hindiExtraTitle, { marginTop: 12 }]}>🌟 समानार्थी शब्द (एक जैसे अर्थ)</Text>
+              <View style={styles.vilomGrid}>
+                {SAMANARTHI_WORDS.map((s) => (
+                  <View key={s.a} style={styles.vilomChip}>
+                    <Text style={styles.vilomText}>{s.emoji} {s.a} = {s.b}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
           </View>
         )}
 
@@ -637,6 +805,41 @@ const Class1HindiScreen = ({ navigation, route }) => {
 
               </TouchableOpacity>
             ))}
+
+            {/* छोटी कविता */}
+            <View style={styles.hindiExtraCard}>
+              <Text style={styles.hindiExtraTitle}>🦋 छोटी कविता: तितली रानी</Text>
+              <Text style={styles.poemText}>
+                तितली उड़ी बस पर चढ़ी,{'\n'}
+                सीट न मिली तो रोने लगी!{'\n'}
+                ड्राइवर ने बोला आजा मेरे पास,{'\n'}
+                तितली बोली हट बदमाश! 🦋✨
+              </Text>
+            </View>
+
+            {/* छोटी कहानी + प्रश्न */}
+            <View style={styles.hindiExtraCard}>
+              <Text style={styles.hindiExtraTitle}>🐦 छोटी कहानी: प्यासा कौआ</Text>
+              <Text style={styles.poemText}>
+                एक कौआ बहुत प्यासा था। उसने घड़े में थोड़ा पानी देखा। उसने छोटे-छोटे कंकड़ घड़े में डाले। पानी ऊपर आ गया और कौए ने पानी पी लिया!
+              </Text>
+              <Text style={styles.storyQuestion}>प्रश्न: कौए ने घड़े में क्या डाला?</Text>
+              <View style={styles.hindiPuzzleOpts}>
+                {['पत्ते', 'कंकड़', 'फूल'].map((opt) => (
+                  <TouchableOpacity
+                    key={opt}
+                    style={[
+                      styles.hindiPuzzleBtn,
+                      { flex: 1 },
+                      storyQuizAns === opt && { backgroundColor: opt === 'कंकड़' ? '#10B981' : '#EF4444' },
+                    ]}
+                    onPress={() => { Vibration.vibrate(8); setStoryQuizAns(opt); }}
+                  >
+                    <Text style={[styles.hindiPuzzleBtnText, storyQuizAns === opt && { color: '#FFFFFF' }]}>{opt}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
           </View>
         )}
 
@@ -1428,6 +1631,154 @@ const styles = StyleSheet.create({
     height: 190,
     borderRadius: 95,
     backgroundColor: 'rgba(255, 255, 255, 0.42)',
+  },
+  hindiFilterRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  hindiFilterChip: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+  },
+  hindiFilterChipActive: {
+    backgroundColor: '#EF4444',
+    borderColor: '#EF4444',
+  },
+  hindiFilterText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#DC2626',
+  },
+  hindiFilterTextActive: {
+    color: '#FFFFFF',
+  },
+  hindiExtraCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 14,
+    marginTop: 12,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+  },
+  hindiExtraTitle: {
+    fontSize: 15.5,
+    fontWeight: '900',
+    color: '#1E293B',
+    marginBottom: 10,
+  },
+  matraGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  matraChip: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  matraSym: {
+    fontSize: 22,
+    fontWeight: '900',
+  },
+  matraInfoPill: {
+    marginTop: 10,
+    backgroundColor: '#F5F3FF',
+    borderRadius: 12,
+    padding: 10,
+    alignItems: 'center',
+  },
+  matraInfoText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#5B21B6',
+  },
+  aksharWordPill: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  aksharWordText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  hindiPuzzleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  hindiPuzzlePrompt: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#1E293B',
+  },
+  hindiPuzzleOpts: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  hindiPuzzleBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  hindiPuzzleBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#334155',
+  },
+  vilomGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  vilomChip: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  vilomText: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#166534',
+  },
+  poemText: {
+    fontSize: 14.5,
+    lineHeight: 22,
+    color: '#334155',
+    backgroundColor: '#FFFBEB',
+    padding: 12,
+    borderRadius: 12,
+    fontWeight: '600',
+  },
+  storyQuestion: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginTop: 10,
+    marginBottom: 8,
   },
 });
 
